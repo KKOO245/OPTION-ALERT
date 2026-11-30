@@ -1,0 +1,73 @@
+# 期权晨报 2026-11-30（快照 10:20 ET）
+
+📊 市场环境
+
+SPY $731.27 ｜ QQQ $655.12
+VIX 23.20 ↓2.6%（5D -12.8%） ｜ Vol Regime: ELEVATED
+CNN 恐惧贪婪 31.2（fear）
+全市场 P/C OI（OCC 结算 08-28，2023-06 以来）: Equity 0.75（分位 12%） ｜ Index 0.94（分位 11%）
+⇒ 全市场个股期权存量 Put/Call = 0.75，Call 侧明显更重，815 个结算日中只高于 12% 的交易日，处于历史低位区间
+⇒ 全市场指数期权存量 Put/Call = 0.94，接近均衡略偏 Call，815 个结算日中只高于 11% 的交易日，处于历史低位区间
+
+⇒ VIX ↑ = SPX 期权隐含的近 30 日预期波动率上升；不判方向，不进入 Direction Edge。
+
+📌 数据来源：无更新，来源自 2026-11-28
+
+## 📅 本周重要美国宏观日历（仅【高】，美东时间）
+- 周二 12-01 10:00　【高】ISM 制造业 PMI　预测 55 ｜ 实际 待公布 ｜ 前值 55.5
+- 周二 12-01 10:00　【高】职位空缺(JOLTS) Job Openings　预测 7.45 ｜ 实际 待公布 ｜ 前值 7.523
+- 周四 12-03 10:00　【高】ISM 非制造业 PMI　预测 54.5 ｜ 实际 待公布 ｜ 前值 54.5
+- 周五 12-04 08:30　【高】Non Farm Payrolls　预测 90 ｜ 实际 待公布 ｜ 前值 165
+- 周五 12-04 08:30　【高】失业率　预测 4.1 ｜ 实际 待公布 ｜ 前值 4.1
+- 周五 12-04 10:00　【高】密歇根消费者信心 Consumer Sentiment Prel　预测 53 ｜ 实际 待公布 ｜ 前值 51
+
+🔍 重点速览: 今日无重点项（机械检查 highlight_v1）
+
+
+## XBI
+
+📋 昨日晚报 → 今日晨报（只列关键项，低于阈值不单列）
+XBI  昨收 158.50 → 今开 159.87（+0.9%） | 较昨收变动（含盘初走势） ｜ 今日高 161.38 ｜ 低 158.07
+
+Options: P/C成交量 4.01 | OI比 10.20 | ATM IV 37.0% | Skew 3.5pp | Term 0.98 | ExpMove ±4.0%（近端） | Rank 67%
+量化视角： IV 中性（Rank 67%）｜期限结构正常（Term 0.98）｜保护溢价中性（Skew 3.5pp）｜当日成交偏 Put（P/C量 4.01）——观察点，非方向信号
+   ⇒ Put/Call Volume: 4.01×（Put 成交量高于 Call）→ 方向 Unknown
+   ⇒ Put/Call OI: 10.20×（存量 Put 仓位高于 Call）→ 存量 Put-dominant
+   ⇒ 两者结构一致
+   ⇒ 当日成交 vs 存量仓位：当日成交偏 Put，存量Put-dominant
+   ExpMove 期限化（expmove_v1）: 12-04（4D）±4.0% ｜ 12-11（11D）±1.5% ｜ 12-18（18D）±9.1% ｜ 12-24（24D）±2.4%
+🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
+Gamma Regime: POSITIVE（模型分类） | GEX(存量) 19,417,583 | GEX Change vs 上次快照 1,404,364 | Flip: Primary Flip: 152.56（PRIMARY，全链重定价 + 覆盖达标）
+🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 98%（带内） ｜ IV 有效性: VALID 354 / LOW 99 / INVALID 395
+结构观察区: Primary Flip 152.56（全链重定价，覆盖 98%）
+最近结构参考: Flip 153（现价高于该位 4.1%）
+量化视角： 正 Gamma（1942万，无历史分位）｜正 Gamma 增强（+140万）｜现价位于 Flip 上方 4.07%——观察点，非方向信号
+🧭 结构解读（全部依赖上方假设）
+• 支撑/压力参考：下方 154（MaxPain，仅结算参考）。
+• Gamma 区域：切换参考 153（全链重定价，覆盖 98%）。
+• 做市商（条件机制）：若 Scenario A + 负 Gamma 成立，跌破关键位下方可能对应顺周期卖出压力增加；实际做市商对冲流量不可观测。Scenario B → 方向相反。不进入方向决策。
+• 失效参考：跌破关键位结构参考失效（结构性参考，非预测）。
+🔺 Activity（事实层，方向 Unknown）
+- 无中高变动事件（全部低等级）
+📆 Forward Expiration Structure
+
+12-04  C +0 / P +0 ｜ Activity LOW ｜ 4D
+12-11  C +0 / P +0 ｜ Activity LOW ｜ 11D
+12-18  C +0 / P +0 ｜ Activity LOW ｜ 18D
+12-24  C +0 / P +0 ｜ Activity LOW ｜ 24D
+
+📆 12-04 Forward Structure
+存量OI: C 1.7k / P 17.7k，今日变化ΔOI: C +0 / P +0，平值价格ATM: C $1.45 / P $4.85 ｜ ATM IV 37.0%，净 delta 敞口 0 shares
+仓位参考: Max Pain 154 ｜ Call Wall 157.5（-0.8%，弱）（OI 0.2k） ｜ Put Wall 150（-5.5%，弱）（OI 0.6k）
+量化解读： 存量 Put 重｜ATM IV 37.0%｜历史 Rank 67%（近端代理）｜IV/RV 0.97×（近似）｜净 delta 敞口 正 0 股
+
+12-11（Activity LOW）仓位参考: Max Pain 150 ｜ Call Wall 162（+2.0%，弱）（OI 0.9k） ｜ Put Wall 150（-5.5%，弱）（OI 2.0k）
+
+12-18（Activity LOW）仓位参考: Max Pain 140
+
+12-24（Activity LOW）仓位参考: Max Pain 154 ｜ Call Wall 155（-2.4%）（OI 0.3k） ｜ Put Wall 160（+0.8%，弱）（OI 0.1k）
+
+数据质量: 行情 A ｜ 期权结构 A ｜ 流向 C ｜ 做市商机制 C —— Flow 相关层（Activity 连续性、做市商机制解读）置信度受限。
+Setup: 今日无 Setup 触发（机械检查全部 Setup）
+
+数据溯源：完整表见附录 / thesis / analytics/daily/2026-11-30/XBI_morning.json
