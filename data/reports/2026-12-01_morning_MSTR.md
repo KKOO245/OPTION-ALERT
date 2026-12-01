@@ -1,10 +1,10 @@
-# 期权晨报 2026-12-01（快照 10:20 ET）
+# 期权晨报 2026-12-01（快照 12:03 ET）
 
 📊 市场环境
 
-SPY $736.62 ｜ QQQ $665.26
-VIX 20.39 ↓7.2%（5D -22.6%） ｜ Vol Regime: ELEVATED
-CNN 恐惧贪婪 35.2（fear）
+SPY $739.09 ｜ QQQ $670.01
+VIX 19.90 ↓9.4%（5D -24.5%） ｜ Vol Regime: NORMAL
+CNN 恐惧贪婪 35.0（fear）
 全市场 P/C OI（OCC 结算 08-28，2023-06 以来）: Equity 0.75（分位 12%） ｜ Index 0.94（分位 11%）
 ⇒ 全市场个股期权存量 Put/Call = 0.75，Call 侧明显更重，815 个结算日中只高于 12% 的交易日，处于历史低位区间
 ⇒ 全市场指数期权存量 Put/Call = 0.94，接近均衡略偏 Call，815 个结算日中只高于 11% 的交易日，处于历史低位区间
@@ -22,9 +22,9 @@ CNN 恐惧贪婪 35.2（fear）
 - 周五 12-04 10:00　【高】密歇根消费者信心 Consumer Sentiment Prel　预测 53 ｜ 实际 待公布 ｜ 前值 51
 
 🔍 重点速览
-🟡 **事件差分**: 12-04 ATM IV 108.3% vs 12-11 95.7%（差 +12.6pp）
+🟡 **事件差分**: 12-04 ATM IV 107.8% vs 12-11 95.3%（差 +12.6pp）
    ⇒ 覆盖事件的期限隐含波动相对相邻期限偏高（观察，非因果）
-🟡 **近现价集中开仓**: 12-04 88C ΔOI +4,610（距现价 +2.9%）
+🟡 **近现价集中开仓**: 12-04 88C ΔOI +4,610（距现价 +2.5%）
    ⇒ 高等级 OI 变化且贴近现价；方向 Unknown（买开/卖开不可观测）
 
 
@@ -33,21 +33,21 @@ CNN 恐惧贪婪 35.2（fear）
 📋 昨日晚报 → 今日晨报（只列关键项，低于阈值不单列）
 MSTR  昨收 79.55 → 今开 85.02（+6.9%） | 较昨收变动（含盘初走势） ｜ 今日高 87.41 ｜ 低 84.20
 
-Options: P/C成交量 1.32 | OI比 0.57 | ATM IV 108.3% | Skew 7.8pp | Term 0.82 | ExpMove ±8.2%（近端） | Rank 85%
-量化视角： IV 历史高位（Rank 85%，期权偏贵）｜期限结构倒挂（Term 0.82，近月 IV 高于远月）｜保护溢价显著（Skew 7.8pp，Put 明显贵于 Call）｜⚠️ 重点观察：存量 Call 重（OI比 0.57）+ 当日成交偏 Put（P/C量 1.32）——结构背离，买/卖方向不可观测——观察点，非方向信号
-   ⇒ Put/Call Volume: 1.32×（Put 成交量高于 Call）→ 方向 Unknown
+Options: P/C成交量 1.23 | OI比 0.57 | ATM IV 107.9% | Skew 3.4pp | Term 0.79 | ExpMove ±8.0%（近端） | Rank 85%
+量化视角： IV 历史高位（Rank 85%，期权偏贵）｜期限结构倒挂（Term 0.79，近月 IV 高于远月）｜保护溢价中性（Skew 3.4pp）｜⚠️ 重点观察：存量 Call 重（OI比 0.57）+ 当日成交偏 Put（P/C量 1.23）——结构背离，买/卖方向不可观测——观察点，非方向信号
+   ⇒ Put/Call Volume: 1.23×（Put 成交量高于 Call）→ 方向 Unknown
    ⇒ Put/Call OI: 0.57×（存量 Call 仓位高于 Put）→ 存量 Call-dominant
    ⇒ 两者结构不一致
    ⇒ 当日成交 vs 存量仓位：当日成交偏 Put，存量Call-dominant
-   ExpMove 期限化（expmove_v1）: 12-04（3D）±8.2% ｜ 12-11（10D）±13.4% ｜ 12-18（17D）±15.7% ｜ 12-24（23D）±17.9%
-   ⇒ IV–VIX Spread: +87.9pp*（*近月 ATM IV − VIX；期限未对齐，仅作相对波动率 Proxy，不直接代表期权定价贵/便宜）
+   ExpMove 期限化（expmove_v1）: 12-04（3D）±8.0% ｜ 12-11（10D）±12.8% ｜ 12-18（17D）±15.4% ｜ 12-24（23D）±17.8%
+   ⇒ IV–VIX Spread: +88.0pp*（*近月 ATM IV − VIX；期限未对齐，仅作相对波动率 Proxy，不直接代表期权定价贵/便宜）
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
-Gamma Regime: POSITIVE（模型分类） | GEX(存量) 60,454,219 | GEX Change vs 上次快照 35,644,653 | Flip: Primary Flip: 76.05（PRIMARY，全链重定价 + 覆盖达标）
-🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 100%（带内） ｜ IV 有效性: VALID 452 / LOW 195 / INVALID 297
-结构观察区: Primary Flip 76.05（全链重定价，覆盖 100%）
-Call Wall 85（弱结构｜现价高于该位 0.6%）
-最近结构参考: Call Wall 85（现价高于该位 0.6%）
-量化视角： 正 Gamma（6045万，无历史分位）｜正 Gamma 增强（+3564万）｜现价位于 Flip 上方 12.43%——观察点，非方向信号
+Gamma Regime: POSITIVE（模型分类） | GEX(存量) 59,343,045 | GEX Change vs 上次快照 34,533,479 | Flip: Primary Flip: 76.25（PRIMARY，全链重定价 + 覆盖达标）
+🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 100%（带内） ｜ IV 有效性: VALID 487 / LOW 182 / INVALID 275
+结构观察区: Primary Flip 76.25（全链重定价，覆盖 100%）
+Call Wall 85（弱结构｜现价高于该位 1.0%）
+最近结构参考: Call Wall 85（现价高于该位 1.0%）
+量化视角： 正 Gamma（5934万，无历史分位）｜正 Gamma 增强（+3453万）｜现价位于 Flip 上方 12.55%——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
 • 支撑/压力参考：下方 81（MaxPain，仅结算参考） / 85（Call Wall，弱结构）。
 • Gamma 区域：切换参考 76（全链重定价，覆盖 100%）。
@@ -73,30 +73,30 @@ Call Wall 85（弱结构｜现价高于该位 0.6%）
 12-24  C +0.6k / P +4.8k ｜ Activity HIGH ｜ 23D
 
 📆 12-04 Forward Structure
-存量OI: C 283.5k / P 161.2k，今日变化ΔOI: C +21.8k / P +12.5k，平值价格ATM: C $3.20 / P $3.85 ｜ ATM IV 108.3%，净 delta 敞口 835k shares
+存量OI: C 283.5k / P 161.2k，今日变化ΔOI: C +21.8k / P +12.5k，平值价格ATM: C $3.35 / P $3.51 ｜ ATM IV 107.8%，净 delta 敞口 909k shares
 Top ΔOI: C 88 +4,610 ｜ C 83 +3,932 ｜ P 77 +3,089
-仓位参考: Max Pain 81 ｜ Call Wall 90（+5.3%，弱）（OI 38.7k） ｜ Put Wall 77（-9.9%，弱）（OI 9.0k）
-量化解读： 存量 Call 重｜ATM IV 108.3%｜历史 Rank 85%（近端代理）｜IV/RV 1.50×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 835,488 股
+仓位参考: Max Pain 81 ｜ Call Wall 90（+4.9%，弱）（OI 38.7k） ｜ Put Wall 80（-6.8%，弱）（OI 8.6k）
+量化解读： 存量 Call 重｜ATM IV 107.8%｜历史 Rank 85%（近端代理）｜IV/RV 1.50×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 908,620 股
 
 📆 12-11 Forward Structure
-存量OI: C 23.3k / P 61.7k，今日变化ΔOI: C +3.0k / P +8.6k，平值价格ATM: C $5.82 / P $5.65 ｜ ATM IV 95.7%，净 delta 敞口 104k shares
+存量OI: C 23.3k / P 61.7k，今日变化ΔOI: C +3.0k / P +8.6k，平值价格ATM: C $5.35 / P $5.67 ｜ ATM IV 95.3%，净 delta 敞口 116k shares
 Top ΔOI: P 66 +2,017 ｜ P 76 +1,050
-仓位参考: Max Pain 85 ｜ Call Wall 90（+5.3%，弱）（OI 2.3k） ｜ Put Wall 80（-6.4%，弱）（OI 3.8k）
-量化解读： 存量 Put 重｜ATM IV 95.7%｜历史 Rank 85%（近端代理）｜IV/RV 1.33×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 104,444 股
+仓位参考: Max Pain 85 ｜ Call Wall 90（+4.9%，弱）（OI 2.3k） ｜ Put Wall 80（-6.8%，弱）（OI 3.8k）
+量化解读： 存量 Put 重｜ATM IV 95.3%｜历史 Rank 85%（近端代理）｜IV/RV 1.32×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 116,425 股
 
 📆 12-18 Forward Structure
-存量OI: C 266.9k / P 208.6k，今日变化ΔOI: C +2.5k / P +4.0k，平值价格ATM: C $6.70 / P $6.70 ｜ ATM IV 91.5%，净 delta 敞口 87k shares
-Top ΔOI: P 50 +1,538 ｜ P 70 +781
-仓位参考: Max Pain 100 ｜ Call Wall 85（-0.6%，弱）（OI 9.7k） ｜ Put Wall 77（-9.9%，弱）（OI 13.3k）
-量化解读： 存量 Call 重｜⚠️ 背离：存量 Call 重但当日 Put 增仓更多｜ATM IV 91.5%｜历史 Rank 85%（近端代理）｜IV/RV 1.27×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 86,775 股
+存量OI: C 266.9k / P 208.6k，今日变化ΔOI: C +2.5k / P +4.0k，平值价格ATM: C $6.86 / P $6.37 ｜ ATM IV 91.8%，净 delta 敞口 93k shares
+Top ΔOI: P 70 +781
+仓位参考: Max Pain 100 ｜ Call Wall 85（-1.0%，弱）（OI 9.7k） ｜ Put Wall 80（-6.8%，弱）（OI 8.8k）
+量化解读： 存量 Call 重｜⚠️ 背离：存量 Call 重但当日 Put 增仓更多｜ATM IV 91.8%｜历史 Rank 85%（近端代理）｜IV/RV 1.27×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 92,920 股
 
 📆 12-24 Forward Structure
-存量OI: C 9.4k / P 20.0k，今日变化ΔOI: C +0.6k / P +4.8k，平值价格ATM: C $8.00 / P $7.30 ｜ ATM IV 88.6%，净 delta 敞口 -49k shares
+存量OI: C 9.4k / P 20.0k，今日变化ΔOI: C +0.6k / P +4.8k，平值价格ATM: C $7.90 / P $7.35 ｜ ATM IV 87.8%，净 delta 敞口 -45k shares
 Top ΔOI: P 75 +1,165 ｜ P 60 +1,081
-仓位参考: Max Pain 105 ｜ Call Wall 90（+5.3%，弱）（OI 0.5k） ｜ Put Wall 90（+5.3%，弱）（OI 1.3k）
-量化解读： 存量 Put 重｜ATM IV 88.6%｜历史 Rank 85%（近端代理）｜IV/RV 1.23×（近似）｜净 delta 敞口 负 48,741 股
+仓位参考: Max Pain 105 ｜ Call Wall 90（+4.9%，弱）（OI 0.5k） ｜ Put Wall 90（+4.9%，弱）（OI 1.3k）
+量化解读： 存量 Put 重｜ATM IV 87.8%｜历史 Rank 85%（近端代理）｜IV/RV 1.22×（近似）｜净 delta 敞口 负 44,869 股
 
-📅 事件差分（观察，非因果）: 12-04（3D）ATM IV 108.3% vs 12-11 95.7%（差 +12.6pp）——覆盖 ISM 制造业 PMI、职位空缺(JOLTS) Job Openings 等
+📅 事件差分（观察，非因果）: 12-04（3D）ATM IV 107.8% vs 12-11 95.3%（差 +12.6pp）——覆盖 ISM 制造业 PMI、职位空缺(JOLTS) Job Openings 等
    符合'覆盖事件的期权溢价更高'（美联储 IFDP 1376 实证；单日截面，需连续多日确认）
 
 数据质量: 行情 A ｜ 期权结构 A ｜ 流向 C ｜ 做市商机制 C —— Flow 相关层（Activity 连续性、做市商机制解读）置信度受限。
@@ -106,6 +106,6 @@ Confirmation: ✓ 1 ｜ ✗ 2 ｜ ? 0
 验证状态: N=0 ｜ OOS Lift N/A ｜ CI 下界 N/A
 Target: 5D_rv_expansion >= 1.25 — PENDING（evaluation date 待窗口结束）
 Status: 实验中，样本不足（N=0）
-环境: Vol ELEVATED（仅环境标签，不参与计票）
+环境: Vol NORMAL（仅环境标签，不参与计票）
 
 数据溯源：完整表见附录 / thesis / analytics/daily/2026-12-01/MSTR_morning.json

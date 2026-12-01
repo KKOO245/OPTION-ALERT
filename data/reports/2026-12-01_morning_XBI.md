@@ -1,10 +1,10 @@
-# 期权晨报 2026-12-01（快照 10:20 ET）
+# 期权晨报 2026-12-01（快照 12:03 ET）
 
 📊 市场环境
 
-SPY $736.62 ｜ QQQ $665.27
-VIX 20.39 ↓7.2%（5D -22.6%） ｜ Vol Regime: ELEVATED
-CNN 恐惧贪婪 35.2（fear）
+SPY $739.09 ｜ QQQ $670.01
+VIX 19.90 ↓9.4%（5D -24.5%） ｜ Vol Regime: NORMAL
+CNN 恐惧贪婪 35.0（fear）
 全市场 P/C OI（OCC 结算 08-28，2023-06 以来）: Equity 0.75（分位 12%） ｜ Index 0.94（分位 11%）
 ⇒ 全市场个股期权存量 Put/Call = 0.75，Call 侧明显更重，815 个结算日中只高于 12% 的交易日，处于历史低位区间
 ⇒ 全市场指数期权存量 Put/Call = 0.94，接近均衡略偏 Call，815 个结算日中只高于 11% 的交易日，处于历史低位区间
@@ -27,21 +27,21 @@ CNN 恐惧贪婪 35.2（fear）
 ## XBI
 
 📋 昨日晚报 → 今日晨报（只列关键项，低于阈值不单列）
-XBI  昨收 160.26 → 今开 159.90（-0.2%） | 较昨收变动（含盘初走势） ｜ 今日高 161.18 ｜ 低 158.31
+XBI  昨收 160.26 → 今开 159.90（-0.2%） | 较昨收变动（含盘初走势） ｜ 今日高 161.68 ｜ 低 158.31
 
-Options: P/C成交量 4.01 | OI比 10.20 | ATM IV 37.8% | Skew 3.5pp | Term 0.95 | ExpMove ±5.0%（近端） | Rank 72%
-量化视角： IV 中性（Rank 72%）｜期限结构正常（Term 0.95）｜保护溢价中性（Skew 3.5pp）｜当日成交偏 Put（P/C量 4.01）——观察点，非方向信号
+Options: P/C成交量 4.01 | OI比 10.20 | ATM IV 36.7% | Skew 3.5pp | Term 0.99 | ExpMove ±4.6%（近端） | Rank 65%
+量化视角： IV 中性（Rank 65%）｜期限结构正常（Term 0.99）｜保护溢价中性（Skew 3.5pp）｜当日成交偏 Put（P/C量 4.01）——观察点，非方向信号
    ⇒ Put/Call Volume: 4.01×（Put 成交量高于 Call）→ 方向 Unknown
    ⇒ Put/Call OI: 10.20×（存量 Put 仓位高于 Call）→ 存量 Put-dominant
    ⇒ 两者结构一致
    ⇒ 当日成交 vs 存量仓位：当日成交偏 Put，存量Put-dominant
-   ExpMove 期限化（expmove_v1）: 12-04（3D）±5.0% ｜ 12-11（10D）±5.9% ｜ 12-18（17D）±7.6% ｜ 12-24（23D）±8.3%
+   ExpMove 期限化（expmove_v1）: 12-04（3D）±4.6% ｜ 12-11（10D）±8.3% ｜ 12-18（17D）±9.6% ｜ 12-24（23D）±9.2%
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
-Gamma Regime: POSITIVE（模型分类） | GEX(存量) 22,936,265 | GEX Change vs 上次快照 -1,590,024 | Flip: Primary Flip: 152.67（PRIMARY，全链重定价 + 覆盖达标）
+Gamma Regime: POSITIVE（模型分类） | GEX(存量) 26,443,537 | GEX Change vs 上次快照 1,917,248 | Flip: Primary Flip: 152.67（PRIMARY，全链重定价 + 覆盖达标）
 🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 98%（带内） ｜ IV 有效性: VALID 354 / LOW 99 / INVALID 395
 结构观察区: Primary Flip 152.67（全链重定价，覆盖 98%）
-最近结构参考: Flip 153（现价高于该位 4.6%）
-量化视角： 正 Gamma（2294万，无历史分位）｜正 Gamma 减弱（159万）｜现价位于 Flip 上方 4.63%｜⚠️ 重点观察：正 Gamma 由正转负（结构切换）——观察点，非方向信号
+最近结构参考: Flip 153（现价高于该位 5.4%）
+量化视角： 正 Gamma（2644万，无历史分位）｜正 Gamma 增强（+192万）｜现价位于 Flip 上方 5.39%——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
 • 支撑/压力参考：下方 154（MaxPain，仅结算参考）。
 • Gamma 区域：切换参考 153（全链重定价，覆盖 98%）。
@@ -57,15 +57,15 @@ Gamma Regime: POSITIVE（模型分类） | GEX(存量) 22,936,265 | GEX Change v
 12-24  C +0 / P +0 ｜ Activity LOW ｜ 23D
 
 📆 12-04 Forward Structure
-存量OI: C 1.7k / P 17.7k，今日变化ΔOI: C +0 / P +0，平值价格ATM: C $2.24 / P $5.75 ｜ ATM IV 37.8%，净 delta 敞口 0 shares
-仓位参考: Max Pain 154 ｜ Call Wall 157.5（-1.4%，弱）（OI 0.2k） ｜ Put Wall 150（-6.1%，弱）（OI 0.6k）
-量化解读： 存量 Put 重｜ATM IV 37.8%｜历史 Rank 72%（近端代理）｜IV/RV 1.01×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 0 股
+存量OI: C 1.7k / P 17.7k，今日变化ΔOI: C +0 / P +0，平值价格ATM: C $1.40 / P $6.05 ｜ ATM IV 36.7%，净 delta 敞口 0 shares
+仓位参考: Max Pain 154 ｜ Call Wall 157.5（-2.1%，弱）（OI 0.2k）
+量化解读： 存量 Put 重｜ATM IV 36.7%｜历史 Rank 65%（近端代理）｜IV/RV 0.98×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 0 股
 
-12-11（Activity LOW）仓位参考: Max Pain 150 ｜ Call Wall 162（+1.4%，弱）（OI 0.9k） ｜ Put Wall 150（-6.1%，弱）（OI 2.0k）
+12-11（Activity LOW）仓位参考: Max Pain 150 ｜ Call Wall 162（+0.7%，弱）（OI 0.9k）
 
 12-18（Activity LOW）仓位参考: Max Pain 140
 
-12-24（Activity LOW）仓位参考: Max Pain 154 ｜ Call Wall 155（-3.0%）（OI 0.3k） ｜ Put Wall 160（+0.2%，弱）（OI 0.1k）
+12-24（Activity LOW）仓位参考: Max Pain 154 ｜ Call Wall 155（-3.7%）（OI 0.3k） ｜ Put Wall 160（-0.6%，弱）（OI 0.1k）
 
 数据质量: 行情 A ｜ 期权结构 A ｜ 流向 C ｜ 做市商机制 C —— Flow 相关层（Activity 连续性、做市商机制解读）置信度受限。
 Setup: 今日无 Setup 触发（机械检查全部 Setup）
