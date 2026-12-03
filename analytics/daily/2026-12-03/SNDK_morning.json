@@ -1,11 +1,11 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-03T10:20:40-05:00",
+  "created_at": "2026-12-03T10:48:30-05:00",
   "session": "morning",
   "source": "cboe",
   "ticker": "SNDK",
-  "spot": 97.65,
+  "spot": 98.15,
   "regime": {
     "version": "regimes_v1",
     "trend": "UP",
@@ -15,19 +15,19 @@
     "transition": null
   },
   "location": {
-    "price_location": "above_flip",
+    "price_location": "near_call_concentration",
     "flip_levels": [
-      89.4308
+      88.7196
     ],
     "flip_status": "PRIMARY",
     "flip_candidates": [
-      89.4308
+      88.7196
     ],
-    "flip_primary": 89.4308,
+    "flip_primary": 88.7196,
     "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
     "spot_vs_primary_flip": {
-      "distance_pct": 9.19,
+      "distance_pct": 10.63,
       "side": "ABOVE"
     },
     "call_wall": 100.0,
@@ -36,7 +36,7 @@
       "call": {
         "strike": 100.0,
         "oi": 43910.0,
-        "distance_pct": 2.41,
+        "distance_pct": 1.88,
         "dominance": 1.26,
         "strength": "HIGH",
         "classification": "WEAK"
@@ -44,7 +44,7 @@
       "put": {
         "strike": 75.0,
         "oi": 52338.0,
-        "distance_pct": -23.2,
+        "distance_pct": -23.59,
         "dominance": 1.55,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -73,41 +73,41 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": 33386383.17,
-      "abs_gex": 33386383.17,
-      "n_used": 1770,
-      "n_skipped": 704,
+      "net_gex": 37292722.23,
+      "abs_gex": 37292722.23,
+      "n_used": 1769,
+      "n_skipped": 705,
       "spot_zone": "POSITIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 2474,
       "iv_valid": {
-        "VALID": 1073,
-        "LOW_LIQUIDITY": 697,
-        "INVALID": 704
+        "VALID": 1085,
+        "LOW_LIQUIDITY": 684,
+        "INVALID": 705
       },
       "strike_coverage_pct": 71.5,
-      "oi_coverage_pct": 97.9,
-      "valid_only_oi_coverage_pct": 59.4,
-      "band_oi_coverage_pct": 98.3,
-      "effective_gex_coverage_pct": 98.2
+      "oi_coverage_pct": 98.1,
+      "valid_only_oi_coverage_pct": 61.0,
+      "band_oi_coverage_pct": 98.6,
+      "effective_gex_coverage_pct": 98.5
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 8470322.0,
-      "net_charm": 454200619.0,
-      "n_used": 1770,
+      "net_vanna": 8234865.0,
+      "net_charm": 315189099.0,
+      "n_used": 1769,
       "min_dte": 1,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 1.4175499999999999,
+      "atm_iv_near": 1.38175,
       "rv_5d": 1.1235,
       "rv_20d": 8.069,
-      "ratio_5d": 1.262,
-      "ratio_20d": 0.176
+      "ratio_5d": 1.23,
+      "ratio_20d": 0.171
     },
     "event_overlap": [
       {
@@ -140,8 +140,21 @@
       }
     ],
     "confluence": {
-      "families_in_band": 0,
-      "levels": []
+      "families_in_band": 2,
+      "levels": [
+        {
+          "type": "call_wall",
+          "price": 100.0
+        },
+        {
+          "type": "oi",
+          "price": 100.0
+        },
+        {
+          "type": "oi",
+          "price": 100.0
+        }
+      ]
     },
     "event_flag": {
       "flags": [
@@ -152,24 +165,24 @@
     }
   },
   "momentum": {
-    "iv_momentum": 1.107,
-    "iv_momentum_1d": 2.525,
+    "iv_momentum": 1.012,
+    "iv_momentum_1d": -1.055,
     "iv_level": "HIGH",
-    "iv_rank": 88.5,
-    "skew_momentum": 5.042,
-    "skew": 0.19790393013101593,
-    "term_structure_momentum": -0.1243,
-    "pc_ratio": 0.402,
+    "iv_rank": 86.4,
+    "skew_momentum": 8.508,
+    "skew": 3.6633739400896204,
+    "term_structure_momentum": -0.0928,
+    "pc_ratio": 0.457,
     "pc_oi_ratio": 0.5128039163474735,
     "oi_flow": "call_building",
-    "price_momentum": 0.0403,
+    "price_momentum": 0.0456,
     "volume_ratio": null,
-    "atm_iv": 1.4175499999999999,
-    "expected_move_pct": 6.656426011264721,
-    "term_ratio": 0.6829388734083455
+    "atm_iv": 1.38175,
+    "expected_move_pct": 6.444218033622007,
+    "term_ratio": 0.7144563054098064
   },
   "confirmation": {
-    "iv_surge": true,
+    "iv_surge": false,
     "skew_surge": true,
     "volume_surge": null,
     "put_buy_flow": null,
@@ -191,55 +204,55 @@
         "put_delta_oi": 5688.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 56416.0,
-        "put_volume": 22666.0,
+        "call_volume": 70644.0,
+        "put_volume": 32309.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 97.5,
-        "atm_call_price": 3.4,
-        "atm_put_price": 3.08,
-        "atm_iv": 1.4175,
-        "expmove_pct": 6.64,
+        "atm_strike": 98.13,
+        "atm_call_price": 2.8,
+        "atm_put_price": 3.6,
+        "atm_iv": 1.3818,
+        "expmove_pct": 6.52,
         "activity": "HIGH",
-        "delta_exposure": 1028579.0,
+        "delta_exposure": 1024664.0,
         "top_delta_oi": [
           {
             "strike": 100.0,
             "type": "call",
             "delta_oi": 2300,
-            "last_price": 2.22,
-            "notional": 510600.0,
+            "last_price": 2.05,
+            "notional": 471500.0,
             "relevance": "OK",
-            "distance_pct": 2.4,
-            "volume": 16882.0,
+            "distance_pct": 1.9,
+            "volume": 21061.0,
             "magnitude": "HIGH",
-            "r1": 13.62,
+            "r1": 10.92,
             "contract_symbol": "SNDK261204C00100000"
           },
           {
             "strike": 92.5,
             "type": "call",
             "delta_oi": 1816,
-            "last_price": 6.3,
-            "notional": 1144080.0,
+            "last_price": 6.5,
+            "notional": 1180400.0,
             "relevance": "OK",
-            "distance_pct": -5.3,
-            "volume": 1629.0,
+            "distance_pct": -5.8,
+            "volume": 2320.0,
             "magnitude": "HIGH",
-            "r1": null,
+            "r1": 78.28,
             "contract_symbol": "SNDK261204C00092500"
           },
           {
             "strike": 95.0,
             "type": "call",
             "delta_oi": 1461,
-            "last_price": 4.6,
-            "notional": 672060.0,
+            "last_price": 4.4,
+            "notional": 642840.0,
             "relevance": "OK",
-            "distance_pct": -2.7,
-            "volume": 6181.0,
+            "distance_pct": -3.2,
+            "volume": 7171.0,
             "magnitude": "HIGH",
-            "r1": 23.64,
+            "r1": 20.37,
             "contract_symbol": "SNDK261204C00095000"
           }
         ],
@@ -258,13 +271,13 @@
             "strike": 95.0,
             "type": "call",
             "delta_oi": 1461,
-            "last_price": 4.6,
-            "notional": 672060.0,
+            "last_price": 4.4,
+            "notional": 642840.0,
             "relevance": "OK",
-            "distance_pct": -2.7,
-            "volume": 6181.0,
+            "distance_pct": -3.2,
+            "volume": 7171.0,
             "magnitude": "HIGH",
-            "r1": 23.64,
+            "r1": 20.37,
             "contract_symbol": "SNDK261204C00095000"
           }
         ],
@@ -291,27 +304,27 @@
         "put_delta_oi": 5897.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 25296.0,
-        "put_volume": 10011.0,
+        "call_volume": 35276.0,
+        "put_volume": 12650.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 97.5,
-        "atm_call_price": 6.79,
-        "atm_put_price": 6.6,
-        "atm_iv": 1.1235,
-        "expmove_pct": 13.71,
+        "atm_strike": 98.13,
+        "atm_call_price": 6.2,
+        "atm_put_price": 6.45,
+        "atm_iv": 1.1086,
+        "expmove_pct": 12.89,
         "activity": "HIGH",
-        "delta_exposure": 457452.0,
+        "delta_exposure": 453501.0,
         "top_delta_oi": [
           {
             "strike": 95.0,
             "type": "call",
             "delta_oi": 3835,
-            "last_price": 8.0,
-            "notional": 3068000.0,
+            "last_price": 7.93,
+            "notional": 3041155.0,
             "relevance": "OK",
-            "distance_pct": -2.7,
-            "volume": 2412.0,
+            "distance_pct": -3.2,
+            "volume": 2645.0,
             "magnitude": "HIGH",
             "r1": null,
             "contract_symbol": "SNDK261211C00095000"
@@ -320,24 +333,24 @@
             "strike": 100.0,
             "type": "call",
             "delta_oi": 1760,
-            "last_price": 5.5,
-            "notional": 968000.0,
+            "last_price": 5.38,
+            "notional": 946879.9999999999,
             "relevance": "OK",
-            "distance_pct": 2.4,
-            "volume": 7581.0,
+            "distance_pct": 1.9,
+            "volume": 8536.0,
             "magnitude": "HIGH",
-            "r1": 23.22,
+            "r1": 20.62,
             "contract_symbol": "SNDK261211C00100000"
           },
           {
             "strike": 85.0,
             "type": "put",
             "delta_oi": 1643,
-            "last_price": 1.9,
-            "notional": 312170.0,
+            "last_price": 1.77,
+            "notional": 290811.0,
             "relevance": "OK",
-            "distance_pct": -13.0,
-            "volume": 1051.0,
+            "distance_pct": -13.4,
+            "volume": 1358.0,
             "magnitude": "HIGH",
             "r1": null,
             "contract_symbol": "SNDK261211P00085000"
@@ -353,7 +366,7 @@
           "fallback_from_remote": {
             "strike": 110.0,
             "oi": 7571.0,
-            "distance_pct": 12.65
+            "distance_pct": 12.07
           }
         },
         "put_wall": null
@@ -369,17 +382,17 @@
         "put_delta_oi": 3559.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 16403.0,
-        "put_volume": 4478.0,
+        "call_volume": 22282.0,
+        "put_volume": 8659.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 97.5,
-        "atm_call_price": 8.65,
-        "atm_put_price": 8.3,
-        "atm_iv": 1.07,
-        "expmove_pct": 17.36,
+        "atm_strike": 98.75,
+        "atm_call_price": 8.05,
+        "atm_put_price": 8.5,
+        "atm_iv": 1.0695,
+        "expmove_pct": 16.86,
         "activity": "HIGH",
-        "delta_exposure": 93119.0,
+        "delta_exposure": 91895.0,
         "top_delta_oi": [
           {
             "strike": 110.0,
@@ -388,21 +401,21 @@
             "last_price": 4.1,
             "notional": 520289.99999999994,
             "relevance": "OK",
-            "distance_pct": 12.6,
-            "volume": 2644.0,
+            "distance_pct": 12.1,
+            "volume": 3587.0,
             "magnitude": "HIGH",
-            "r1": 48.0,
+            "r1": 35.38,
             "contract_symbol": "SNDK261218C00110000"
           },
           {
             "strike": 85.0,
             "type": "put",
             "delta_oi": 1179,
-            "last_price": 3.37,
-            "notional": 397323.0,
+            "last_price": 3.21,
+            "notional": 378459.0,
             "relevance": "OK",
-            "distance_pct": -13.0,
-            "volume": 525.0,
+            "distance_pct": -13.4,
+            "volume": 613.0,
             "magnitude": "HIGH",
             "r1": null,
             "contract_symbol": "SNDK261218P00085000"
@@ -411,13 +424,13 @@
             "strike": 75.0,
             "type": "put",
             "delta_oi": 760,
-            "last_price": 1.3,
-            "notional": 98800.0,
+            "last_price": 1.17,
+            "notional": 88920.0,
             "relevance": "OK",
-            "distance_pct": -23.2,
-            "volume": 160.0,
-            "magnitude": "MEDIUM",
-            "r1": null,
+            "distance_pct": -23.6,
+            "volume": 1194.0,
+            "magnitude": "HIGH",
+            "r1": 63.65,
             "contract_symbol": "SNDK261218P00075000"
           }
         ],
@@ -431,7 +444,7 @@
           "fallback_from_remote": {
             "strike": 200.0,
             "oi": 18774.0,
-            "distance_pct": 104.81
+            "distance_pct": 103.77
           }
         },
         "put_wall": {
@@ -441,7 +454,7 @@
           "fallback_from_remote": {
             "strike": 75.0,
             "oi": 43618.0,
-            "distance_pct": -23.2
+            "distance_pct": -23.59
           }
         }
       },
@@ -456,17 +469,17 @@
         "put_delta_oi": 1297.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 1497.0,
-        "put_volume": 518.0,
+        "call_volume": 2356.0,
+        "put_volume": 618.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 97.5,
-        "atm_call_price": 8.95,
-        "atm_put_price": 9.27,
-        "atm_iv": 1.0221,
-        "expmove_pct": 18.66,
+        "atm_strike": 98.13,
+        "atm_call_price": 9.4,
+        "atm_put_price": 9.5,
+        "atm_iv": 1.0147,
+        "expmove_pct": 19.26,
         "activity": "HIGH",
-        "delta_exposure": 24063.0,
+        "delta_exposure": 23962.0,
         "top_delta_oi": [
           {
             "strike": 67.5,
@@ -475,7 +488,7 @@
             "last_price": 1.25,
             "notional": 125500.0,
             "relevance": "OK",
-            "distance_pct": -30.9,
+            "distance_pct": -31.2,
             "volume": 0.0,
             "magnitude": "HIGH",
             "r1": null,
@@ -485,13 +498,13 @@
             "strike": 95.0,
             "type": "call",
             "delta_oi": 158,
-            "last_price": 10.96,
-            "notional": 173168.0,
+            "last_price": 11.3,
+            "notional": 178540.0,
             "relevance": "OK",
-            "distance_pct": -2.7,
-            "volume": 174.0,
+            "distance_pct": -3.2,
+            "volume": 306.0,
             "magnitude": "HIGH",
-            "r1": 90.8,
+            "r1": 51.63,
             "contract_symbol": "SNDK261224C00095000"
           },
           {
@@ -501,8 +514,8 @@
             "last_price": 2.9,
             "notional": 44660.0,
             "relevance": "LOW",
-            "distance_pct": 22.9,
-            "volume": 46.0,
+            "distance_pct": 22.3,
+            "volume": 62.0,
             "magnitude": "MEDIUM",
             "r1": null,
             "contract_symbol": "SNDK261224C00120000"
@@ -519,7 +532,7 @@
           "fallback_from_remote": {
             "strike": 118.75,
             "oi": 2694.0,
-            "distance_pct": 21.61
+            "distance_pct": 20.99
           }
         }
       }
@@ -529,15 +542,15 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 19.520000457763672,
+    "vix": 19.1200008392334,
     "vol_environment": {
       "vix": {
-        "value": 19.520000457763672,
-        "timestamp": "2026-12-03T10:20:40-05:00",
+        "value": 19.1200008392334,
+        "timestamp": "2026-12-03T10:48:30-05:00",
         "basis": "intraday",
         "prior_close": 18.3799991607666,
-        "change_1d_pct": 6.2,
-        "change_5d_pct": -27.16
+        "change_1d_pct": 4.03,
+        "change_5d_pct": -28.66
       },
       "regime": {
         "label": "NORMAL",
@@ -545,10 +558,10 @@
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 19.520000457763672,
-          "vix_1d_pct": 6.2,
-          "vix_5d_pct": -27.16,
-          "vix_percentile_20d": 30.0,
+          "vix_level": 19.1200008392334,
+          "vix_1d_pct": 4.03,
+          "vix_5d_pct": -28.66,
+          "vix_percentile_20d": 15.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
@@ -586,5 +599,5 @@
   },
   "zero_dte": null,
   "data_as_of": "2026-12-03",
-  "snapshot_hash": "5b41e072b259b7c4dccbb7856f7acbf9478b84b0fba2b3a370cf552ebaac52bc"
+  "snapshot_hash": "21cb74cabf5dfa2fbe2c6ea9fc44cbf2c4c2e7e9c88ecc6625e3a15e8ece0e1d"
 }
