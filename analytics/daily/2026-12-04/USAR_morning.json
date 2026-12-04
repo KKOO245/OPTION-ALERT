@@ -1,11 +1,11 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-04T09:08:40-05:00",
+  "created_at": "2026-12-04T10:20:37-05:00",
   "session": "morning",
   "source": "cboe",
   "ticker": "USAR",
-  "spot": 7.84,
+  "spot": 7.52,
   "regime": {
     "version": "regimes_v1",
     "trend": "DOWN",
@@ -15,21 +15,28 @@
     "transition": null
   },
   "location": {
-    "price_location": null,
-    "flip_levels": null,
-    "flip_status": "NO_CROSS",
-    "flip_candidates": null,
-    "flip_primary": null,
-    "flip_reason": "no_sign_change_in_band",
+    "price_location": "above_flip",
+    "flip_levels": [
+      6.582
+    ],
+    "flip_status": "PRIMARY",
+    "flip_candidates": [
+      6.582
+    ],
+    "flip_primary": 6.582,
+    "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
-    "spot_vs_primary_flip": null,
+    "spot_vs_primary_flip": {
+      "distance_pct": 14.25,
+      "side": "ABOVE"
+    },
     "call_wall": null,
     "put_wall": null,
     "walls_v1": {
       "call": {
         "strike": 9.0,
         "oi": 25527.0,
-        "distance_pct": 14.8,
+        "distance_pct": 19.68,
         "dominance": 1.06,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -37,7 +44,7 @@
       "put": {
         "strike": 10.0,
         "oi": 19798.0,
-        "distance_pct": 27.55,
+        "distance_pct": 32.98,
         "dominance": 1.37,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -47,27 +54,22 @@
     "put_wall_class": "REMOTE",
     "concentration": [
       {
-        "strike": 8.0,
-        "type": "put",
-        "oi": 10990
-      },
-      {
-        "strike": 8.0,
-        "type": "call",
-        "oi": 10586
-      },
-      {
         "strike": 7.5,
         "type": "call",
         "oi": 6268
+      },
+      {
+        "strike": 7.5,
+        "type": "put",
+        "oi": 1154
       }
     ]
   },
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": 8387194.74,
-      "abs_gex": 8387194.74,
+      "net_gex": 6593133.61,
+      "abs_gex": 6593133.61,
       "n_used": 270,
       "n_skipped": 118,
       "spot_zone": "POSITIVE"
@@ -83,56 +85,38 @@
       "strike_coverage_pct": 69.6,
       "oi_coverage_pct": 96.0,
       "valid_only_oi_coverage_pct": 74.1,
-      "band_oi_coverage_pct": 98.4,
-      "effective_gex_coverage_pct": 97.2
+      "band_oi_coverage_pct": 97.4,
+      "effective_gex_coverage_pct": 96.6
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 939153.0,
-      "net_charm": 47077384.0,
+      "net_vanna": 980056.0,
+      "net_charm": 66289779.0,
       "n_used": 270,
       "min_dte": 1,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 1.2896,
+      "atm_iv_near": 1.39435,
       "rv_5d": 0.8765,
       "rv_20d": 0.968,
-      "ratio_5d": 1.471,
-      "ratio_20d": 1.332
+      "ratio_5d": 1.591,
+      "ratio_20d": 1.44
     },
-    "event_overlap": [
-      {
-        "expiration": "2026-12-11",
-        "dte": 7,
-        "covers_event": true,
-        "events": [
-          "密歇根消费者信心 Consumer Sentiment Prel"
-        ]
-      },
-      {
-        "expiration": "2026-12-18",
-        "dte": 14,
-        "covers_event": false,
-        "events": []
-      },
-      {
-        "expiration": "2026-12-24",
-        "dte": 20,
-        "covers_event": false,
-        "events": []
-      },
-      {
-        "expiration": "2026-12-31",
-        "dte": 27,
-        "covers_event": false,
-        "events": []
-      }
-    ],
+    "event_overlap": null,
     "confluence": {
-      "families_in_band": 0,
-      "levels": []
+      "families_in_band": 1,
+      "levels": [
+        {
+          "type": "oi",
+          "price": 7.5
+        },
+        {
+          "type": "oi",
+          "price": 7.5
+        }
+      ]
     },
     "event_flag": {
       "flags": [
@@ -143,28 +127,28 @@
     }
   },
   "momentum": {
-    "iv_momentum": 0.302,
-    "iv_momentum_1d": -8.145,
+    "iv_momentum": 0.609,
+    "iv_momentum_1d": 2.33,
     "iv_level": "NORMAL",
-    "iv_rank": 68.3,
+    "iv_rank": 77.5,
     "skew_momentum": -1.924,
     "skew": -10.489849661138951,
-    "term_structure_momentum": 0.0886,
+    "term_structure_momentum": 0.022,
     "pc_ratio": 0.323,
     "pc_oi_ratio": 0.2458786062195579,
     "oi_flow": null,
-    "price_momentum": -0.0369,
+    "price_momentum": -0.0762,
     "volume_ratio": null,
-    "atm_iv": 1.2896,
-    "expected_move_pct": 5.484693877551021,
-    "term_ratio": 0.7812112282878411
+    "atm_iv": 1.39435,
+    "expected_move_pct": 8.111702127659576,
+    "term_ratio": 0.7145623408756769
   },
   "confirmation": {
-    "iv_surge": false,
+    "iv_surge": true,
     "skew_surge": false,
     "volume_surge": null,
     "put_buy_flow": null,
-    "price_break": null
+    "price_break": false
   },
   "price_extreme": null,
   "protection_divergence": null,
@@ -186,11 +170,11 @@
         "put_volume": 1787.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 8.0,
-        "atm_call_price": 0.51,
-        "atm_put_price": 0.57,
-        "atm_iv": 1.1278,
-        "expmove_pct": 13.78,
+        "atm_strike": 7.5,
+        "atm_call_price": 0.77,
+        "atm_put_price": 0.32,
+        "atm_iv": 1.1107,
+        "expmove_pct": 14.49,
         "activity": "LOW",
         "delta_exposure": 0.0,
         "top_delta_oi": [],
@@ -198,18 +182,23 @@
         "significant": [],
         "max_pain": 7.0,
         "call_wall": {
-          "strike": 8.5,
-          "oi": 4569.0,
-          "class": "PRIMARY"
+          "strike": 7.0,
+          "oi": 1231.0,
+          "class": "WEAK",
+          "fallback_from_remote": {
+            "strike": 8.5,
+            "oi": 4569.0,
+            "distance_pct": 13.03
+          }
         },
         "put_wall": {
-          "strike": 8.0,
-          "oi": 227.0,
+          "strike": 7.0,
+          "oi": 262.0,
           "class": "WEAK",
           "fallback_from_remote": {
             "strike": 6.5,
             "oi": 569.0,
-            "distance_pct": -17.09
+            "distance_pct": -13.56
           }
         }
       },
@@ -228,11 +217,11 @@
         "put_volume": 1943.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 8.0,
-        "atm_call_price": 0.67,
-        "atm_put_price": 0.74,
-        "atm_iv": 1.0345,
-        "expmove_pct": 17.98,
+        "atm_strike": 7.5,
+        "atm_call_price": 0.91,
+        "atm_put_price": 0.48,
+        "atm_iv": 1.0439,
+        "expmove_pct": 18.48,
         "activity": "LOW",
         "delta_exposure": 0.0,
         "top_delta_oi": [],
@@ -247,7 +236,7 @@
           "fallback_from_remote": {
             "strike": 10.0,
             "oi": 19614.0,
-            "distance_pct": 27.55
+            "distance_pct": 32.98
           }
         }
       },
@@ -266,11 +255,11 @@
         "put_volume": 62.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 8.0,
-        "atm_call_price": 0.69,
-        "atm_put_price": 0.72,
-        "atm_iv": 0.9869,
-        "expmove_pct": 17.98,
+        "atm_strike": 7.5,
+        "atm_call_price": 1.04,
+        "atm_put_price": 0.56,
+        "atm_iv": 1.0871,
+        "expmove_pct": 21.28,
         "activity": "LOW",
         "delta_exposure": 0.0,
         "top_delta_oi": [],
@@ -283,14 +272,9 @@
           "class": "WEAK"
         },
         "put_wall": {
-          "strike": 8.0,
-          "oi": 104.0,
-          "class": "WEAK",
-          "fallback_from_remote": {
-            "strike": 7.0,
-            "oi": 174.0,
-            "distance_pct": -10.71
-          }
+          "strike": 7.0,
+          "oi": 174.0,
+          "class": "PRIMARY"
         }
       },
       {
@@ -308,11 +292,11 @@
         "put_volume": 102.0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 8.0,
-        "atm_call_price": 0.85,
-        "atm_put_price": 0.93,
-        "atm_iv": 1.0074,
-        "expmove_pct": 22.7,
+        "atm_strike": 7.5,
+        "atm_call_price": 1.26,
+        "atm_put_price": 0.68,
+        "atm_iv": 0.9964,
+        "expmove_pct": 25.8,
         "activity": "LOW",
         "delta_exposure": 0.0,
         "top_delta_oi": [],
@@ -321,13 +305,13 @@
         "max_pain": 7.0,
         "call_wall": null,
         "put_wall": {
-          "strike": 8.0,
-          "oi": 47.0,
+          "strike": 7.0,
+          "oi": 56.0,
           "class": "WEAK",
           "fallback_from_remote": {
             "strike": 4.0,
             "oi": 218.0,
-            "distance_pct": -48.98
+            "distance_pct": -46.81
           }
         }
       }
@@ -337,45 +321,45 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 19.06999969482422,
+    "vix": 21.15999984741211,
     "vol_environment": {
       "vix": {
-        "value": 19.06999969482422,
-        "timestamp": "2026-12-04T09:08:40-05:00",
+        "value": 21.15999984741211,
+        "timestamp": "2026-12-04T10:20:37-05:00",
         "basis": "intraday",
         "prior_close": 18.459999084472656,
-        "change_1d_pct": 3.3,
-        "change_5d_pct": -19.91
+        "change_1d_pct": 14.63,
+        "change_5d_pct": -11.13
       },
       "regime": {
-        "label": "NORMAL",
+        "label": "ELEVATED",
         "rule_version": "vol_regime_v1",
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 19.06999969482422,
-          "vix_1d_pct": 3.3,
-          "vix_5d_pct": -19.91,
-          "vix_percentile_20d": 20.0,
+          "vix_level": 21.15999984741211,
+          "vix_1d_pct": 14.63,
+          "vix_5d_pct": -11.13,
+          "vix_percentile_20d": 40.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
         "transition": {
           "from": "NORMAL",
-          "to": "NORMAL",
-          "changed": false
+          "to": "ELEVATED",
+          "changed": true
         }
       },
       "shock": {
         "version": "vix_shock_v1",
-        "level": "NONE",
-        "value": 0,
+        "level": "ELEVATED",
+        "value": 1,
         "display": false
       }
     },
-    "day_high": 8.25,
-    "day_low": 7.610000133514404,
-    "day_open": 8.220000267028809,
+    "day_high": 7.975500106811523,
+    "day_low": 7.28000020980835,
+    "day_open": 7.769999980926514,
     "max_pain": 7.5,
     "max_pain_monthly": 7.0,
     "notes": null
@@ -391,8 +375,6 @@
     "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
-    "location.flip_levels": "NO_CROSS",
-    "location.price_location": "INSUFFICIENT_DATA",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
     "confirmation.put_buy_flow": "INSUFFICIENT_DATA"
   },
@@ -403,14 +385,14 @@
     "put_oi": 5250,
     "call_volume": 5411,
     "put_volume": 1748,
-    "atm_strike": 8.0,
-    "atm_call_price": 0.215,
-    "atm_put_price": 0.21500000000000002,
-    "atm_iv": 1.2896,
-    "expected_move_pct": 5.484693877551021,
+    "atm_strike": 7.5,
+    "atm_call_price": 0.55,
+    "atm_put_price": 0.06,
+    "atm_iv": 1.39435,
+    "expected_move_pct": 8.111702127659576,
     "max_pain": 7.5,
     "top_delta_oi": []
   },
   "data_as_of": "2026-12-04",
-  "snapshot_hash": "d0b53d6c417e9aee7490dac37bfe9693a213ea2d5e280bde721ef2cc474fe793"
+  "snapshot_hash": "e79a51f183cac668470a584bca6753141fb8b55ee11c40f9bc849be828a33745"
 }
