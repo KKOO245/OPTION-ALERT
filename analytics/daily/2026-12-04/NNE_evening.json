@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-04T16:40:39-05:00",
+  "created_at": "2026-12-04T21:00:49-05:00",
   "session": "evening",
   "source": "cboe",
   "ticker": "NNE",
@@ -15,30 +15,37 @@
     "transition": null
   },
   "location": {
-    "price_location": null,
-    "flip_levels": null,
-    "flip_status": "NO_CROSS",
-    "flip_candidates": null,
-    "flip_primary": null,
-    "flip_reason": "no_sign_change_in_band",
+    "price_location": "below_flip",
+    "flip_levels": [
+      9.4507
+    ],
+    "flip_status": "PRIMARY",
+    "flip_candidates": [
+      9.4507
+    ],
+    "flip_primary": 9.4507,
+    "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
-    "spot_vs_primary_flip": null,
+    "spot_vs_primary_flip": {
+      "distance_pct": -9.32,
+      "side": "BELOW"
+    },
     "call_wall": null,
     "put_wall": null,
     "walls_v1": {
       "call": {
-        "strike": 11.0,
-        "oi": 367.0,
-        "distance_pct": 28.35,
-        "dominance": 1.03,
+        "strike": 16.0,
+        "oi": 291.0,
+        "distance_pct": 86.7,
+        "dominance": 1.13,
         "strength": "HIGH",
         "classification": "REMOTE"
       },
       "put": {
         "strike": 11.0,
-        "oi": 253.0,
+        "oi": 232.0,
         "distance_pct": 28.35,
-        "dominance": 1.29,
+        "dominance": 1.25,
         "strength": "HIGH",
         "classification": "REMOTE"
       }
@@ -49,48 +56,48 @@
       {
         "strike": 8.5,
         "type": "put",
-        "oi": 10
+        "oi": 8
       }
     ]
   },
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": -70332.99,
-      "abs_gex": 70332.99,
-      "n_used": 130,
-      "n_skipped": 176,
+      "net_gex": -32623.63,
+      "abs_gex": 32623.63,
+      "n_used": 100,
+      "n_skipped": 134,
       "spot_zone": "NEGATIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
-      "total_contracts": 306,
+      "total_contracts": 234,
       "iv_valid": {
-        "VALID": 92,
-        "LOW_LIQUIDITY": 38,
-        "INVALID": 176
+        "VALID": 75,
+        "LOW_LIQUIDITY": 25,
+        "INVALID": 134
       },
-      "strike_coverage_pct": 42.5,
-      "oi_coverage_pct": 94.6,
-      "valid_only_oi_coverage_pct": 63.1,
+      "strike_coverage_pct": 42.7,
+      "oi_coverage_pct": 95.8,
+      "valid_only_oi_coverage_pct": 69.4,
       "band_oi_coverage_pct": 100.0,
       "effective_gex_coverage_pct": 100.0
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 5025.0,
-      "net_charm": -30920.0,
-      "n_used": 130,
-      "min_dte": 1,
+      "net_vanna": 4888.0,
+      "net_charm": 80805.0,
+      "n_used": 100,
+      "min_dte": 6,
       "vanna_gate": true,
-      "charm_gate": true
+      "charm_gate": false
     },
     "iv_rv": {
-      "atm_iv_near": 1.1362999999999999,
+      "atm_iv_near": 0.97575,
       "rv_5d": 0.7215,
       "rv_20d": 0.6611,
-      "ratio_5d": 1.575,
-      "ratio_20d": 1.719
+      "ratio_5d": 1.352,
+      "ratio_20d": 1.476
     },
     "event_overlap": null,
     "confluence": {
@@ -111,28 +118,28 @@
     }
   },
   "momentum": {
-    "iv_momentum": 0.106,
-    "iv_momentum_1d": 9.795,
+    "iv_momentum": -0.44,
+    "iv_momentum_1d": -6.26,
     "iv_level": "NORMAL",
-    "iv_rank": 64.1,
-    "skew_momentum": 0.0,
-    "skew": 5.677487101827672,
-    "term_structure_momentum": -0.0915,
-    "pc_ratio": 1.241,
-    "pc_oi_ratio": 0.5982142857142857,
+    "iv_rank": 39.4,
+    "skew_momentum": -6.672,
+    "skew": -0.9940716673553118,
+    "term_structure_momentum": 0.045,
+    "pc_ratio": 0.25,
+    "pc_oi_ratio": 0.2838541666666667,
     "oi_flow": null,
     "price_momentum": -0.111,
     "volume_ratio": null,
-    "atm_iv": 1.1362999999999999,
-    "expected_move_pct": 22.170362516436136,
-    "term_ratio": 0.8297544662501101
+    "atm_iv": 0.97575,
+    "expected_move_pct": 23.920654294049516,
+    "term_ratio": 0.9662823469126313
   },
   "confirmation": {
-    "iv_surge": true,
+    "iv_surge": false,
     "skew_surge": false,
     "volume_surge": null,
     "put_buy_flow": null,
-    "price_break": null
+    "price_break": true
   },
   "price_extreme": null,
   "protection_divergence": null,
@@ -287,7 +294,7 @@
     "vol_environment": {
       "vix": {
         "value": 21.670000076293945,
-        "timestamp": "2026-12-04T16:40:39-05:00",
+        "timestamp": "2026-12-04T21:00:49-05:00",
         "basis": "close",
         "prior_close": 18.459999084472656,
         "change_1d_pct": 17.39,
@@ -337,12 +344,10 @@
     "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
-    "location.flip_levels": "NO_CROSS",
-    "location.price_location": "INSUFFICIENT_DATA",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
     "confirmation.put_buy_flow": "INSUFFICIENT_DATA"
   },
   "zero_dte": null,
   "data_as_of": "2026-12-04",
-  "snapshot_hash": "9c1abdc9feddc3d182507ff215fcb5c82237c82116fbb9be3ef0bfbe63645ef5"
+  "snapshot_hash": "4fbd0ae49687f34ccaf97a248b0e3195ecd64f64ea2e73c18090931e2d6c77d7"
 }
