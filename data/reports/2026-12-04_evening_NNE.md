@@ -1,4 +1,4 @@
-# 期权晚报 2026-12-04（快照 16:40 ET）
+# 期权晚报 2026-12-04（快照 21:00 ET）
 
 📊 市场环境
 
@@ -31,20 +31,22 @@ CNN 恐惧贪婪 39.8（fear）
 NNE: 今开 9.55 → 收盘 8.57（-10.3%） ｜ 今日高 9.65 ｜ 低 8.56 ｜ 昨收 9.96 → 收盘 8.57（-14.0%）
 Target 状态: 无待验证 Target（今日无 Setup 触发）
 
-Options: P/C成交量 1.24 | OI比 0.60 | ATM IV 113.6% | Skew 5.7pp | Term 0.83 | ExpMove ±2.9%（近端） | Rank 64%
-量化视角： IV 中性（Rank 64%）｜期限结构倒挂（Term 0.83，近月 IV 高于远月）｜保护溢价中性（Skew 5.7pp）｜⚠️ 重点观察：存量 Call 重（OI比 0.60）+ 当日成交偏 Put（P/C量 1.24）——结构背离，买/卖方向不可观测——观察点，非方向信号
-   ⇒ Put/Call Volume: 1.24×（Put 成交量高于 Call）→ 方向 Unknown
-   ⇒ Put/Call OI: 0.60×（存量 Call 仓位高于 Put）→ 存量 Call-dominant
-   ⇒ 两者结构不一致
-   ⇒ 当日成交 vs 存量仓位：当日成交偏 Put，存量Call-dominant
+Options: P/C成交量 0.25 | OI比 0.28 | ATM IV 97.6% | Skew -1.0pp | Term 0.97 | ExpMove ±2.9%（近端） | Rank 39%
+量化视角： IV 中性（Rank 39%）｜期限结构正常（Term 0.97）｜Put 保护异常便宜（Skew -1.0pp，Put IV < Call IV）｜存量 Call 偏重（OI比 0.28）——观察点，非方向信号
+   ⇒ Put/Call Volume: 0.25×（Call 成交量高于 Put）→ 方向 Unknown
+   ⇒ Put/Call OI: 0.28×（存量 Call 仓位高于 Put）→ 存量 Call-dominant
+   ⇒ 两者结构一致
+   ⇒ 当日成交 vs 存量仓位：当日成交偏 Call，存量Call-dominant
    ExpMove 期限化（expmove_v1）: 12-11（7D）±2.9% ｜ 12-18（14D）±0.0% ｜ 12-24（20D）±2.9% ｜ 12-31（27D）±0.0%
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
-Gamma Regime: POSITIVE（模型分类） | GEX(存量) -70,333 | GEX Change vs 上次快照 76,461 | Flip: NO_CROSS
-🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 100%（带内） ｜ IV 有效性: VALID 92 / LOW 38 / INVALID 176
-结构观察区: NO_CROSS
-量化视角： 负 Gamma（7万，无历史分位）｜负 Gamma 缓解（+8万）——观察点，非方向信号
+Gamma Regime: POSITIVE（模型分类） | GEX(存量) -32,624 | GEX Change vs 上次快照 114,170 | Flip: Primary Flip: 9.45（PRIMARY，全链重定价 + 覆盖达标）
+🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 100%（带内） ｜ IV 有效性: VALID 75 / LOW 25 / INVALID 134
+结构观察区: Primary Flip 9.45（全链重定价，覆盖 100%）
+最近结构参考: Flip 9（现价低于该位 9.3%）
+量化视角： 负 Gamma（3万，无历史分位）｜负 Gamma 缓解（+11万）｜现价位于 Flip 下方 9.32%——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
 • 支撑/压力参考：上方 11（MaxPain，仅结算参考）。
+• Gamma 区域：切换参考 9（全链重定价，覆盖 100%）。
 • 做市商（条件机制）：若 Scenario A + 负 Gamma 成立，跌破关键位下方可能对应顺周期卖出压力增加；实际做市商对冲流量不可观测。Scenario B → 方向相反。不进入方向决策。
 • 失效参考：跌破关键位结构参考失效（结构性参考，非预测）。
 🔺 Activity（事实层，方向 Unknown）
@@ -59,7 +61,7 @@ Gamma Regime: POSITIVE（模型分类） | GEX(存量) -70,333 | GEX Change vs �
 📆 12-11 Forward Structure
 存量OI: C 0.4k / P 0.1k，今日变化ΔOI: C +0 / P +0，平值价格ATM: C $0.00 / P $0.25 ｜ ATM IV 97.6%，净 delta 敞口 0 shares
 仓位参考: Max Pain 11 ｜ Put Wall 9（+5.0%，弱）（OI 8）
-量化解读： 存量 Call 重｜ATM IV 97.6%｜历史 Rank 64%（近端代理）｜IV/RV 1.48×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 0 股
+量化解读： 存量 Call 重｜ATM IV 97.6%｜历史 Rank 39%（近端代理）｜IV/RV 1.48×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 0 股
 
 12-18（Activity LOW）仓位参考: Max Pain 11 ｜ Put Wall 9（+5.0%，弱）（OI 0.2k）
 
