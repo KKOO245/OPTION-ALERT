@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import data_fetcher as fetcher
 import metrics as metrics_mod
+import source_switch
 import storage
 from analysis import appendix_line, build_report, build_ticker_section
 from calendars import build_calendar_sections
@@ -313,6 +314,8 @@ def main():
     except Exception as e:
         print(f"[警告] thresholds 加载失败（P1/P3 用默认值）: {e}")
         thresholds = {}
+    # 数据源新鲜度阈值（抓取闸门与存档链共用）
+    _dfr = (thresholds or {}).get("data_freshness") or {}
     event_dates = None
     try:
         from src.calendars import macro_event_dates
@@ -348,14 +351,38 @@ def main():
                 except Exception as e2:
                     print(f"[警告] {ticker} 当日 OHLC 获取失败（重试后仍失败，今开缺失回退今晨）: {e2}")
                     ohlc = None
-            contracts, chain_spot, source = fetcher.fetch_chain(ticker, max_days=FETCH_WINDOW_DAYS)
+            # 抓取层：CBOE 文档新鲜度闸门 + 冻结/失败自动降级 yfinance（绝不使用冻结数据）
+            contracts, chain_spot, fetch_meta = fetcher.fetch_chain_meta(
+                ticker, max_days=FETCH_WINDOW_DAYS,
+                max_lag_hours=float(_dfr.get("max_lag_hours", 12.0)),
+                max_age_hours=float(_dfr.get("max_age_hours", 72.0)),
+            )
+            source = fetch_meta.get("source") or "cboe"
             # 晚报：收盘价用常规时段 Close（4:00pm ET），避免盘后 last_price 污染"昨收/收盘"
             if is_afternoon and ohlc is not None and ohlc[3] is not None:
                 price = ohlc[3]
             spot = price or chain_spot
-            prev = storage.load_prev_snapshot(ticker)
+            # ΔOI 基线：若当天基线已被写过（同日重跑），回退到上一交易日的链存档，
+            # 这样重跑得到的是和第一次相同的日环比，而不是"自己减自己"的 0
+            prev, prev_meta = storage.load_delta_baseline(ticker, now.date().isoformat())
+            # 源切换状态：记录本次新鲜度探测（连续新鲜次数用于"恢复首日"判定）
+            probe = source_switch.record_probe(
+                BASE_DIR, ticker,
+                cboe_fresh=not fetch_meta.get("stale"),
+                today=now.date().isoformat(),
+                reason=fetch_meta.get("stale_reason") or "",
+            )
+            # ΔOI 口径分档：同源隔 1 日=HIGH；跨源隔 1 日=LOW；缺口/同日重复/恢复首日=N/A
+            delta_policy = source_switch.classify_baseline(
+                prev_meta, now.date().isoformat(), source,
+                fresh_streak=int(probe.get("fresh_streak") or 0),
+                min_fresh_runs=int(_dfr.get("min_recovery_fresh_runs", 2)),
+            )
+            # 基准不可用（缺口/同日重复/恢复首日）时不把上一份快照喂给指标层，
+            # 免得算出"跨源/跨多日"的假变化
+            metrics_prev = None if delta_policy.get("confidence") == "NONE" else prev
             m = metrics_mod.compute_metrics(
-                contracts, spot, prev=prev,
+                contracts, spot, prev=metrics_prev,
                 fetch_window=FETCH_WINDOW_DAYS,
                 anomaly_window=ANOMALY_WINDOW_DAYS,
                 min_volume=MIN_VOLUME, vol_oi_min=VOL_OI_MIN, top_n=TOP_N,
@@ -374,7 +401,8 @@ def main():
             # 每日全量合约快照【全字段】永久存档（早/晚报都存，同日以最后一次为准）。
             # 必须在 _fill_activity_volumes 之后：yfinance 补到的量/最新价也要进存档。
             try:
-                storage.append_chain_history(ticker, contracts, date=now.date().isoformat())
+                storage.append_chain_history(ticker, contracts, date=now.date().isoformat(),
+                                            data_source=source)
             except Exception as e:
                 print(f"[警告] {ticker} 链快照存档失败（不影响报告）: {e}")
             try:
@@ -391,6 +419,7 @@ def main():
 
                     forward = build_forward_structure(
                         contracts, prev, spot,
+                        delta_policy=delta_policy,
                         as_of_date=now.date(),
                         config_root=os.path.join(BASE_DIR, "config"),
                         ticker=ticker,
@@ -536,28 +565,23 @@ def main():
                 snap["zero_dte"] = None
                 if session_name == "早报":
                     try:
-                        snap["zero_dte"] = metrics_mod.zero_dte_summary(contracts, spot, prev)
+                        snap["zero_dte"] = metrics_mod.zero_dte_summary(contracts, spot, metrics_prev)
                     except Exception as e:
                         print(f"[警告] {ticker} 0DTE 汇总失败（不影响报告）: {e}")
-                # 数据来源日期：Forward ΔOI 全 0 说明 CBOE 未推进（沿用上一交易日），否则已更新到当天
-                exps = ((forward or {}).get("expirations")) or []
-                updated = any(
-                    (e.get("call_delta_oi") or 0) != 0
-                    or (e.get("put_delta_oi") or 0) != 0
-                    or (e.get("call_new_oi") or 0) != 0
-                    or (e.get("put_new_oi") or 0) != 0
-                    for e in exps
+                # 数据来源与新鲜度（不再靠"ΔOI 是否全 0"猜，改用源文档时间戳 + 分档口径）
+                doc_ts = fetch_meta.get("doc_ts")
+                doc_date = str(doc_ts)[:10] if doc_ts else None
+                snap["data_source"] = source_switch.source_label(source)
+                snap["data_doc_ts"] = doc_ts
+                snap["data_stale"] = bool(fetch_meta.get("stale"))
+                snap["data_stale_reason"] = fetch_meta.get("stale_reason") or ""
+                snap["delta_policy"] = delta_policy
+                # 冻结/降级时，数据"来源日"就是源文档那一天；新鲜时就是当天
+                snap["data_as_of"] = (
+                    now.date().isoformat()
+                    if (not fetch_meta.get("stale") and source_switch.source_label(source) == "CBOE")
+                    else (doc_date or now.date().isoformat())
                 )
-                prev_date = None
-                if prev is not None:
-                    try:
-                        if hasattr(prev, "empty") and not prev.empty and "snapshot_date" in prev.columns:
-                            vals = prev["snapshot_date"].dropna().unique()
-                            if len(vals):
-                                prev_date = str(vals[0])
-                    except Exception:
-                        prev_date = None
-                snap["data_as_of"] = now.date().isoformat() if updated else prev_date
                 SnapshotStore(BASE_DIR).store(snap)
             except Exception as e:
                 print(f"[警告] {ticker} 快照入库失败（不影响报告发送）: {e}")
@@ -569,14 +593,23 @@ def main():
 
             storage.append_analytics(ticker, session_name, source, m)
             if is_afternoon:
-                storage.save_snapshot(ticker, contracts)
+                # 基线写入：同一交易日只认第一次（写入闸门在 storage 层），
+                # 简报的"刷新快照"步骤以 BASELINE_READONLY=true 跑，完全不写基线。
+                storage.save_snapshot(
+                    ticker, contracts,
+                    data_source=source, doc_ts=fetch_meta.get("doc_ts"),
+                    as_of_date=now.date().isoformat(),
+                )
 
             section = build_ticker_section(
                 ticker, price, prev_close, m, rank,
                 session_name, morning_iv=morning_iv, show_surge=True,
+                data_source=source,
+                data_stale=bool(fetch_meta.get("stale")),
+                data_note=fetch_meta.get("stale_reason") or "",
             )
             ticker_sections.append(section)
-            appendix.append(appendix_line(ticker, m, rank))
+            appendix.append(appendix_line(ticker, m, rank, data_source=source))
             summaries.append(_compact(ticker, m, price, prev_close, rank, source))
             any_data_ok = True
         except Exception as e:
@@ -591,8 +624,13 @@ def main():
             if t in report_tickers:
                 continue  # 已在报告名单，主循环已存档
             try:
-                contracts, _, _ = fetcher.fetch_chain(t, max_days=FETCH_WINDOW_DAYS)
-                storage.append_chain_history(t, contracts, date=now.date().isoformat())
+                contracts, _, arch_meta = fetcher.fetch_chain_meta(
+                    t, max_days=FETCH_WINDOW_DAYS,
+                    max_lag_hours=float(_dfr.get("max_lag_hours", 12.0)),
+                    max_age_hours=float(_dfr.get("max_age_hours", 72.0)),
+                )
+                storage.append_chain_history(t, contracts, date=now.date().isoformat(),
+                                            data_source=arch_meta.get("source"))
                 print(f"[存档] {t}: {len(contracts)} 条全字段链已存档", flush=True)
             except Exception as e:
                 print(f"[警告] 存档 {t} 抓取失败（跳过，下次重试）: {e}", flush=True)

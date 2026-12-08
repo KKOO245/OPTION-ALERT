@@ -152,3 +152,9 @@ comparison_change:
   gex:
     rel_pct: 20
     abs: 1000000
+
+# 数据源新鲜度与源切换（2026-12-08 引入；不参与方向判断，只决定数据可用性）
+data_freshness:
+  max_lag_hours: 12.0         # 期权链文档落后同标的行情 > N 小时 → 判定冻结，降级 yfinance
+  max_age_hours: 72.0         # 拿不到行情参照时：文档年龄 > N 小时 → 判定冻结
+  min_recovery_fresh_runs: 2  # 冻结恢复后需连续 N 次读到新鲜文档，才承认 CBOE 基线有效

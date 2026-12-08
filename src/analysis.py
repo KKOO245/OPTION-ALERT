@@ -357,9 +357,24 @@ def surge_table(metrics):
     return _table(rows, col_map, "📈 OI 增仓 Top（vs 上次快照）")
 
 
+def _src_label(source):
+    """报告展示用的数据源名：CBOE / YAHOO。"""
+    s = str(source or "").lower()
+    if s.startswith("yf") or s.startswith("yahoo"):
+        return "YAHOO"
+    if s.startswith("cboe"):
+        return "CBOE"
+    return str(source or "?").upper()
+
+
 def build_ticker_section(ticker, price, prev_close, metrics, iv_rank_val,
-                         session, morning_iv=None, show_surge=True):
-    parts = [f"## {ticker}"]
+                         session, morning_iv=None, show_surge=True,
+                         data_source=None, data_stale=False, data_note=""):
+    heading = f"## {ticker}---{_src_label(data_source)}" if data_source else f"## {ticker}"
+    parts = [heading]
+    if data_stale:
+        # 降级/冻结必须在同一屏内可见，不能只埋在附录里
+        parts.append(f"⚠️ 数据源：{_src_label(data_source)}（CBOE 不可用：{data_note or '文档未更新'}）")
     parts.append(price_line(ticker, price, prev_close))
     parts.append("")
     parts.append("```\n" + metrics_block(metrics, iv_rank_val) + "\n```")
@@ -393,10 +408,10 @@ def build_ticker_section(ticker, price, prev_close, metrics, iv_rank_val,
     return "\n".join(parts)
 
 
-def appendix_line(ticker, metrics, iv_rank_val):
+def appendix_line(ticker, metrics, iv_rank_val, data_source=None):
     m = metrics
     parts = [
-        ticker,
+        f"{ticker}---{_src_label(data_source)}" if data_source else ticker,
         f"P/C量 {_fmt(m.get('pcr_vol_all'), 2)}",
         f"P/C OI {_fmt(m.get('pcr_oi_all'), 2)}",
         f"IV {_fmt_pct(m.get('atm_iv_near'))}",

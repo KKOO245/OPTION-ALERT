@@ -30,6 +30,12 @@ def _band_for(ticker: str) -> float:
     return _BAND_BY_TICKER.get(ticker.upper(), 0.10)
 
 
+def _tk_tag(ticker: str, snap: Dict[str, Any]) -> str:
+    """ticker 标签：PLTR---YAHOO（数据源不可考时退回纯 ticker）。"""
+    src = (snap or {}).get("data_source")
+    return f"{ticker}---{src}" if src else ticker
+
+
 def _parse_created(created: Any) -> Tuple[str, str]:
     """快照 created_at 兼容 US 格式与 ISO 格式；返回 (date_str, ts_text)。"""
     if not created:
@@ -1300,7 +1306,7 @@ def _full_block_parts(
     """QQQ 完整区块。返回 (行, 新增待兑现条件, 已结算的旧条件 key)。"""
     date_str, _ts = _parse_created(snap.get("created_at"))
     sess_zh = "晨" if session == "morning" else "晚"
-    lines = [f"### {ticker}｜{sess_zh}简报 {date_str}", "", _one_line(snap), ""]
+    lines = [f"### {_tk_tag(ticker, snap)}｜{sess_zh}简报 {date_str}", "", _one_line(snap), ""]
     exps0 = ((snap.get("forward") or {}).get("expirations")) or []
     info0 = ((chain or {}).get(str(exps0[0].get("expiration")))) if exps0 else None
     seq0 = (info0 or {}).get("seq") or []
@@ -1375,7 +1381,7 @@ def render_ticker_block_with_state(
         return "\n".join(lines), pending, resolved
     date_str, _ts = _parse_created(snap.get("created_at"))
     sess_zh = "晨" if session == "morning" else "晚"
-    lines = [f"### {ticker}｜{sess_zh}简报 {date_str}", "", _one_line(snap), ""]
+    lines = [f"### {_tk_tag(ticker, snap)}｜{sess_zh}简报 {date_str}", "", _one_line(snap), ""]
     lines += _structural_map(snap)
     risk = _risk_items(snap)
     if len(risk) > 1:

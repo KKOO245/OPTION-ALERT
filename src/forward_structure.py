@@ -180,6 +180,7 @@ def build_forward_structure(
     as_of_date: Optional[datetime.date] = None,
     config_root: Optional[str] = None,
     ticker: Optional[str] = None,
+    delta_policy: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     cfg = _load_cfg(config_root)
     fs = cfg.get("forward_structure") or _DEFAULTS
@@ -403,9 +404,38 @@ def build_forward_structure(
             "put_wall": exp_pw,
         })
 
+    # ΔOI 口径：同源且隔 1 个交易日才允许当资金流用；
+    # 跨源/缺口/同交易日重复对比 → 不出增量（N/A），只保留当前 OI 事实。
+    pol = delta_policy or {}
+    policy = pol.get("policy") or "same_source"
+    delta_available = policy in ("same_source", "cross_source")
+    confidence = pol.get("confidence") or (
+        "HIGH" if policy == "same_source" else ("LOW" if policy == "cross_source" else "NONE")
+    )
+    for e in expirations:
+        e["delta_available"] = delta_available
+        e["delta_confidence"] = confidence
+        if not delta_available:
+            e["call_delta_oi"] = None
+            e["put_delta_oi"] = None
+            e["activity"] = "N/A"
+            e["top_delta_oi"] = []
+            e["roll_candidates"] = []
+            e["significant"] = []
+            e["delta_exposure"] = None
+            # 基准不可用时，"新行权价"只是相对旧基准的差集，没有信息量 → 不渲染
+            e["call_new_oi"] = 0
+            e["put_new_oi"] = 0
+
     expirations.sort(key=lambda e: e["dte"])
     expirations = expirations[:n_exp]
     return {
         "schema_version": "forward_v1",
         "expirations": expirations,
+        "delta_policy": {
+            "policy": policy,
+            "confidence": confidence,
+            "gap_days": pol.get("gap_days"),
+            "note": pol.get("note") or "",
+        },
     }

@@ -36,6 +36,7 @@ MODULES = [
     "test_tickers",
     "test_vol_environment",
     "test_forward_structure",
+    "test_source_freshness",
     "test_regime_map",
     "test_coverage",
     "test_second_order",

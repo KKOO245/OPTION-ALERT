@@ -97,6 +97,9 @@ jobs:
           # 简报只需刷新快照，不走旧格式 LLM 深度分析（省钱、避免无关文本生成）
           LLM_ENABLED: "false"
           REPORT_DRY_RUN: "true"
+          # 只刷新报告快照，不写 OI 环比基线：否则会在同一天内把基线覆盖成当天的链，
+          # 让后续运行（含晚报本身）的 ΔOI 变成"自己减自己"，全链恒为 0。
+          BASELINE_READONLY: "true"
           SESSION_INPUT: ${{ github.event.inputs.session }}
         run: |
           SESSIONS=$(python3 - <<'PY'

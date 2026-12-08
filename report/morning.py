@@ -596,8 +596,33 @@ def market_block(market: Optional[Dict[str, Any]]) -> List[str]:
     return out
 
 
+_DELTA_POLICY_TXT = {
+    "same_source": "同源日环比（HIGH，可作观察依据）",
+    "cross_source": "跨源衔接（LOW，仅作参考，不进 Activity）",
+    "recovery": "基准重建（CBOE 恢复首日，ΔOI 不计算）",
+    "gap": "基准重建（中间有数据缺口，ΔOI 不计算）",
+    "same_day": "基准重建（同一交易日重复对比，ΔOI 不计算）",
+    "no_baseline": "无基线（ΔOI 不计算）",
+}
+
+
 def _data_as_of_line(snapshot: Dict[str, Any]) -> List[str]:
-    """数据来源日期行（市场环境块之后）：区分 CBOE 是否已推进到最新结算。"""
+    """数据来源行：写明数据源 + 源文档时间戳 + ΔOI 口径，供一眼判断可信度。"""
+    src = snapshot.get("data_source")
+    doc_ts = snapshot.get("data_doc_ts")
+    stale = snapshot.get("data_stale")
+    pol = (snapshot.get("delta_policy") or {}).get("policy")
+    if src or doc_ts:
+        if stale:
+            ts_txt = f"（CBOE 源文档冻结于 {str(doc_ts)[:16]}）" if doc_ts else "（CBOE 文档冻结）"
+            line = f"📌 数据源：{src or '?'}{ts_txt} —— 已自动降级"
+        else:
+            ts_txt = f"（源文档 {str(doc_ts)[:16]}）" if doc_ts else ""
+            line = f"📌 数据源：{src or 'CBOE'}{ts_txt}"
+        if pol:
+            line += f" ｜ ΔOI 口径：{_DELTA_POLICY_TXT.get(pol, pol)}"
+        return [line, ""]
+    # 旧快照兼容（无来源字段）
     v = snapshot.get("data_as_of")
     if not v:
         return []
@@ -779,7 +804,10 @@ def _fwd_l2(e: Dict[str, Any], snapshot: Dict[str, Any]) -> List[str]:
     parts = [
         f"存量OI: C {_fwd_k(e.get('call_oi'), signed=False)} / P {_fwd_k(e.get('put_oi'), signed=False)}"
     ]
-    dpart = f"今日变化ΔOI: C {_fwd_k(e.get('call_delta_oi'))} / P {_fwd_k(e.get('put_delta_oi'))}"
+    if e.get("delta_available") is False:
+        dpart = "今日变化ΔOI: 不计算（基准重建，见上方口径说明）"
+    else:
+        dpart = f"今日变化ΔOI: C {_fwd_k(e.get('call_delta_oi'))} / P {_fwd_k(e.get('put_delta_oi'))}"
     new_txt = []
     if e.get("call_new_oi"):
         new_txt.append(f"C {_fwd_k(e['call_new_oi'], signed=False)}")
@@ -907,6 +935,11 @@ def _forward_block(snapshot: Dict[str, Any]) -> List[str]:
             if new_txt:
                 line += "（新行权价 " + " / ".join(new_txt) + "）"
         lines.append(line)
+    pol = fwd.get("delta_policy") or {}
+    if pol and pol.get("policy") not in (None, "same_source"):
+        txt = _DELTA_POLICY_TXT.get(pol.get("policy"), pol.get("policy"))
+        note = pol.get("note") or ""
+        lines.append(f"※ ΔOI 口径：{txt}" + (f" —— {note}" if note else ""))
     lines.append("")
     exps = fwd["expirations"]
     nearest_dte = min((e.get("dte") for e in exps if e.get("dte") is not None), default=None)

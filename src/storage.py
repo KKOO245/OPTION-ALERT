@@ -46,16 +46,163 @@ def load_prev_snapshot(ticker):
         return None
 
 
-def save_snapshot(ticker, contracts):
+def _snapshot_meta_path(ticker):
+    return os.path.join(HISTORY_DIR, f"{ticker}.meta.json")
+
+
+def _snapshot_date(as_of_date=None):
+    """基线日期：交易口径（调用方传报告日期），缺省回退本地日期。"""
+    return str(as_of_date)[:10] if as_of_date else _today()
+
+
+def _baseline_readonly():
+    """基线只读模式：简报等"刷新快照"流程用，只刷新报告数据，不动 OI 环比基线。"""
+    return os.environ.get("BASELINE_READONLY", "false").lower() == "true"
+
+
+def _log_baseline_write(ticker, action, date, data_source, doc_ts, reason=""):
+    """基线写入留痕（state/baseline_writes.jsonl），用于事后归因"谁在哪一刻写了基线"。"""
+    try:
+        path = os.path.join(BASE_DIR, "state", "baseline_writes.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        rec = {
+            "ts": datetime.datetime.now().isoformat(timespec="seconds"),
+            "ticker": ticker,
+            "action": action,
+            "date": date,
+            "data_source": str(data_source or "").lower(),
+            "doc_ts": doc_ts,
+            "reason": reason,
+            "pid_session": os.environ.get("FORCE_SESSION") or "",
+        }
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def save_snapshot(ticker, contracts, data_source=None, doc_ts=None,
+                  as_of_date=None, force=False):
+    """写入 OI 日环比基线。
+
+    规则（2026-12-08 修正）：
+      - **同一交易日只允许第一次写入生效**，之后的运行不覆盖（覆盖会让当天后续
+        运行的 ΔOI 变成"自己减自己"，全链恒为 0）；
+      - BASELINE_READONLY=true 时完全不写（简报刷新快照用）；
+      - force=True 仅用于人工重建基线（默认不走）。
+    返回 True=已写入，False=跳过。
+    """
+    date = _snapshot_date(as_of_date)
+    if _baseline_readonly() and not force:
+        _log_baseline_write(ticker, "skipped_readonly", date, data_source, doc_ts,
+                            "BASELINE_READONLY=true")
+        print(f"[基线] {ticker} 只读模式，跳过基线写入（{date}）")
+        return False
+
+    meta = load_snapshot_meta(ticker)
+    prev_date = str(meta.get("date"))[:10] if meta.get("date") else ""
+    if prev_date == date and not force:
+        _log_baseline_write(ticker, "skipped_same_day", date, data_source, doc_ts,
+                            f"当日基线已存在（来源 {meta.get('data_source')}）")
+        print(f"[基线] {ticker} {date} 基线已存在（来源 {meta.get('data_source')}），不覆盖")
+        return False
+
     os.makedirs(HISTORY_DIR, exist_ok=True)
     path = os.path.join(HISTORY_DIR, f"{ticker}.csv")
+    src = str(data_source or "cboe").lower()
     rows = [{
         "contractSymbol": c["contract_symbol"],
         "openInterest": c.get("open_interest") or 0,
         "volume": c.get("volume") or 0,
-        "snapshot_date": _today(),
+        "snapshot_date": date,
+        "data_source": src,
     } for c in contracts]
     pd.DataFrame(rows).to_csv(path, index=False)
+    try:
+        with open(_snapshot_meta_path(ticker), "w", encoding="utf-8") as f:
+            json.dump({
+                "date": date,
+                "data_source": src,
+                "doc_ts": doc_ts,
+                "written_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                "previous_date": prev_date or None,
+            }, f, ensure_ascii=False, indent=1)
+    except Exception as e:  # noqa: BLE001
+        print(f"[警告] {ticker} 快照元信息写入失败: {e}")
+    _log_baseline_write(ticker, "written", date, data_source, doc_ts,
+                        f"覆盖 {prev_date}" if prev_date else "首次写入")
+    return True
+
+
+def load_snapshot_meta(ticker):
+    """读取基线元信息：{date, data_source, doc_ts, written_at}；缺失返回 {}。"""
+    path = _snapshot_meta_path(ticker)
+    if not os.path.exists(path):
+        # 兼容老数据：没有 meta 时用 CSV 里的 snapshot_date 兜底
+        df = load_prev_snapshot(ticker)
+        if df is not None and hasattr(df, "columns") and "snapshot_date" in df.columns:
+            vals = df["snapshot_date"].dropna().unique()
+            if len(vals):
+                src = "cboe"
+                if "data_source" in df.columns:
+                    sv = df["data_source"].dropna().unique()
+                    if len(sv):
+                        src = str(sv[0])
+                return {"date": str(vals[0])[:10], "data_source": src, "doc_ts": None}
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+        return meta if isinstance(meta, dict) else {}
+    except Exception:
+        return {}
+
+
+def _latest_chain_history_before(ticker, before_date):
+    """找 {ticker} 在 before_date 之前最近一天的链存档（用于同一交易日重跑时取回上一日基线）。"""
+    import glob
+
+    d = os.path.join(CHAIN_HISTORY_DIR, ticker)
+    if not os.path.isdir(d):
+        return None
+    best = None
+    for f in sorted(glob.glob(os.path.join(d, "*.csv.gz"))):
+        date = os.path.basename(f)[:10]
+        if date < before_date:
+            best = (date, f)
+    return best
+
+
+def load_delta_baseline(ticker, today):
+    """取"用于计算 ΔOI 的基线"，返回 (df, meta)。
+
+    为什么需要它：
+      基线的写入发生在当天收盘后。一旦当天写过，同一天内再跑一次（重试/晚报重复触发）
+      就会拿到"今天"的基线，ΔOI 变成自己减自己。此时正确的对比对象是**上一交易日的链**，
+      而不是今天的基线 —— 所以这里回退到链存档里最近一天（< today）的快照。
+    """
+    meta = load_snapshot_meta(ticker)
+    date = str(meta.get("date"))[:10] if meta.get("date") else ""
+    if date and date >= str(today)[:10]:
+        hit = _latest_chain_history_before(ticker, str(today)[:10])
+        if hit:
+            date0, path0 = hit
+            try:
+                df = pd.read_csv(path0)
+                src = "cboe"
+                if "data_source" in df.columns:
+                    vals = df["data_source"].dropna().unique()
+                    if len(vals):
+                        src = str(vals[0])
+                return df, {
+                    "date": date0,
+                    "data_source": src,
+                    "doc_ts": None,
+                    "source_note": "chain_history",
+                }
+            except Exception as e:  # noqa: BLE001
+                print(f"[警告] {ticker} 读取链存档基线失败（回落当日基线）: {e}")
+    return load_prev_snapshot(ticker), meta
 
 
 # 全字段链存档列（键：输出列名 → 合约 dict 键；缺省值兜底）
@@ -80,7 +227,7 @@ CHAIN_FULL_FIELDS = [
 ]
 
 
-def append_chain_history(ticker, contracts, date=None):
+def append_chain_history(ticker, contracts, date=None, data_source=None):
     """把当天全量合约快照【全字段】永久存档（data/chain_history/{ticker}/{date}.csv.gz）。
 
     - 一天一个文件；同一日期再次写入（如晚报重跑/补跑）以最后一次为准。
@@ -96,6 +243,9 @@ def append_chain_history(ticker, contracts, date=None):
     rows = []
     for c in contracts:
         row = {"snapshot_date": d}
+        if data_source:
+            # 存档标注来源：yfinance 档与 cboe 档不可混用作同一序列
+            row["data_source"] = str(data_source).lower()
         for out_k, src_k, default in CHAIN_FULL_FIELDS:
             v = c.get(src_k)
             if v is None:

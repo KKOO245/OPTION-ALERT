@@ -32,6 +32,10 @@ class DataSourceError(Exception):
     """网络 / 限流 / 接口变更等真错误，需要冒泡给上层"""
 
 
+class DataStale(Exception):
+    """数据源返回的文档已停止更新（冻结），不能当当前数据使用"""
+
+
 # ---------- OCC 合约代码解析 ----------
 # 标的 + YYMMDD + C/P + 8 位行权价（千分之一美元）；root 允许含数字（拆股调整合约如 NVDA1）
 _OSI = re.compile(
@@ -352,16 +356,128 @@ def fetch_spot(ticker):
 
 
 def fetch_chain(ticker, max_days=40):
-    """主入口：CBOE 优先，失败自动降级 yfinance；返回 (contracts, spot, source)"""
+    """主入口：CBOE 优先，失败/冻结自动降级 yfinance；返回 (contracts, spot, source)"""
+    contracts, spot, meta = fetch_chain_meta(ticker, max_days=max_days)
+    return contracts, spot, meta.get("source")
+
+
+def fetch_quotes_timestamp(ticker):
+    """行情文档时间戳（同标的、同 CDN）：用作期权链新鲜度的参照系。
+
+    为什么用相对参照而不是绝对时间：休市/假日期间期权链和行情会一起变旧，
+    用"期权链落后行情多少小时"判定，天然免疫交易日历与节假日。
+    """
+    try:
+        raw = official_get(f"{CBOE_BASE}/quotes/{ticker}.json", as_json=True) or {}
+        return _parse_doc_ts(raw.get("timestamp"))
+    except Exception:
+        return None
+
+
+def _parse_doc_ts(v):
+    """CBOE 文档时间戳（UTC，形如 2026-12-08 17:18:33）→ datetime；失败 None。"""
+    if not v:
+        return None
+    s = str(v).strip().replace("T", " ")
+    for fmt, width in (("%Y-%m-%d %H:%M:%S", 19), ("%Y-%m-%d %H:%M", 16), ("%Y-%m-%d", 10)):
+        try:
+            return datetime.datetime.strptime(s[:width], fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def judge_freshness(ticker, doc_ts, max_lag_hours=12.0, max_age_hours=72.0):
+    """判定 CBOE 期权链文档是否还在推进。
+
+    判据（优先相对、其次绝对）：
+      1) 期权链时间戳落后同标的行情时间戳 > max_lag_hours → 冻结；
+      2) 拿不到行情时间戳时，退化为"文档年龄 > max_age_hours"；
+      3) 无时间戳 → 视为不可信（冻结），宁可降级。
+    """
+    now = datetime.datetime.utcnow()
+    out = {
+        "doc_ts": doc_ts.isoformat(sep=" ") if doc_ts else None,
+        "age_hours": None,
+        "lag_hours": None,
+        "stale": False,
+        "reason": "",
+    }
+    if doc_ts is None:
+        out["stale"] = True
+        out["reason"] = "CBOE 期权链文档无时间戳"
+        return out
+    out["age_hours"] = round((now - doc_ts).total_seconds() / 3600.0, 1)
+    q_ts = fetch_quotes_timestamp(ticker)
+    if q_ts is not None:
+        lag = (q_ts - doc_ts).total_seconds() / 3600.0
+        out["lag_hours"] = round(lag, 1)
+        if lag > max_lag_hours:
+            out["stale"] = True
+            out["reason"] = f"CBOE 期权链文档落后行情 {lag:.0f} 小时（文档 {doc_ts:%Y-%m-%d %H:%M}）"
+        return out
+    if out["age_hours"] > max_age_hours:
+        out["stale"] = True
+        out["reason"] = f"CBOE 期权链文档已 {out['age_hours']:.0f} 小时未更新"
+    return out
+
+
+def fetch_chain_meta(ticker, max_days=40, max_lag_hours=12.0, max_age_hours=72.0):
+    """抓取期权链并返回来源元信息。
+
+    返回 (contracts, spot, meta)；meta 含：
+      source(cboe/yfinance) / doc_ts / age_hours / lag_hours / stale / stale_reason / fallback_reason
+    冻结或失败时降级 yfinance —— 绝不把冻结数据当今天的链使用。
+    """
+    meta = {
+        "ticker": ticker,
+        "source": "cboe",
+        "doc_ts": None,
+        "age_hours": None,
+        "lag_hours": None,
+        "stale": False,
+        "stale_reason": "",
+        "fallback_reason": "",
+    }
+    result = None
     try:
         result = fetch_chain_cboe(ticker)
+        fr = judge_freshness(
+            ticker, _parse_doc_ts(result.get("timestamp")),
+            max_lag_hours=max_lag_hours, max_age_hours=max_age_hours,
+        )
+        meta.update({
+            "doc_ts": fr["doc_ts"],
+            "age_hours": fr["age_hours"],
+            "lag_hours": fr["lag_hours"],
+            "stale": fr["stale"],
+            "stale_reason": fr["reason"],
+        })
+        if fr["stale"]:
+            raise DataStale(fr["reason"])
+    except DataStale as e:
+        result = None
+        meta["stale"] = True
+        meta["stale_reason"] = str(e)
     except (DataNotAvailable, DataSourceError) as e:
-        print(f"[降级] {ticker} CBOE 不可用，改用 yfinance: {e}")
+        result = None
+        meta["fail_reason"] = str(e)
+    except Exception as e:  # noqa: BLE001
+        result = None
+        meta["fail_reason"] = f"{type(e).__name__}: {e}"
+
+    if result is None:
+        reason = meta.get("stale_reason") or meta.get("fail_reason") or "CBOE 不可用"
+        print(f"[降级] {ticker} 改用 yfinance: {reason}")
         spot, _ = fetch_spot(ticker)
         result = fetch_chain_yfinance(ticker, spot=spot, max_days=max_days)
+        meta["source"] = result.get("source") or "yfinance"
+        if not meta.get("stale_reason"):
+            meta["stale_reason"] = ""
+        meta["fallback_reason"] = reason
 
     contracts = normalize_contracts(result["contracts"], result.get("spot"))
     contracts = [c for c in contracts if 0 <= c["dte"] <= max_days]
     if not contracts:
         raise DataNotAvailable(f"{ticker} 在 {max_days} 天内没有有效合约")
-    return contracts, result.get("spot"), result.get("source")
+    return contracts, result.get("spot"), meta
