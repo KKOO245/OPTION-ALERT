@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-09T09:08:46-05:00",
+  "created_at": "2026-12-09T10:20:44-05:00",
   "session": "morning",
   "source": "yfinance",
   "ticker": "XBI",
@@ -10,27 +10,26 @@
     "version": "regimes_v1",
     "trend": "DOWN",
     "gamma": "POSITIVE",
-    "iv_level": "LOW",
+    "iv_level": "HIGH",
     "age": 1,
     "transition": null
   },
   "location": {
     "price_location": "above_flip",
     "flip_levels": [
-      146.8634,
-      147.6374,
-      157.4591
+      156.5006
     ],
-    "flip_status": "CONDITIONAL",
+    "flip_status": "PRIMARY",
     "flip_candidates": [
-      146.8634,
-      147.6374,
-      157.4591
+      156.5006
     ],
-    "flip_primary": null,
-    "flip_reason": "full_chain_reprice_gate_not_met",
+    "flip_primary": 156.5006,
+    "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
-    "spot_vs_primary_flip": null,
+    "spot_vs_primary_flip": {
+      "distance_pct": 0.9,
+      "side": "ABOVE"
+    },
     "call_wall": null,
     "put_wall": 150.0,
     "walls_v1": {
@@ -74,41 +73,41 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": 57448227.61,
-      "abs_gex": 57448227.61,
-      "n_used": 677,
-      "n_skipped": 68,
+      "net_gex": 8195413.02,
+      "abs_gex": 8195413.02,
+      "n_used": 678,
+      "n_skipped": 67,
       "spot_zone": "POSITIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 745,
       "iv_valid": {
-        "VALID": 46,
-        "LOW_LIQUIDITY": 631,
-        "INVALID": 68
+        "VALID": 502,
+        "LOW_LIQUIDITY": 176,
+        "INVALID": 67
       },
-      "strike_coverage_pct": 90.9,
+      "strike_coverage_pct": 91.0,
       "oi_coverage_pct": 100.0,
-      "valid_only_oi_coverage_pct": 1.3,
+      "valid_only_oi_coverage_pct": 71.3,
       "band_oi_coverage_pct": 100.0,
-      "effective_gex_coverage_pct": 50.0
+      "effective_gex_coverage_pct": 92.7
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 1678313.0,
-      "net_charm": 6713339.0,
-      "n_used": 677,
+      "net_vanna": 9614502.0,
+      "net_charm": 77288342.0,
+      "n_used": 678,
       "min_dte": 2,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.0039162109375,
+      "atm_iv_near": 0.4950001672363281,
       "rv_5d": 0.1957,
       "rv_20d": 0.3406,
-      "ratio_5d": 0.02,
-      "ratio_20d": 0.011
+      "ratio_5d": 2.53,
+      "ratio_20d": 1.453
     },
     "event_overlap": [
       {
@@ -116,9 +115,9 @@
         "dte": 2,
         "covers_event": true,
         "events": [
-          "成屋销售",
           "美联储利率决议",
-          "Core Inflation Rate MoM"
+          "Core Inflation Rate MoM",
+          "Core Inflation Rate YoY"
         ]
       },
       {
@@ -145,7 +144,7 @@
       "levels": [
         {
           "type": "gamma_flip",
-          "price": 157.46
+          "price": 156.5
         },
         {
           "type": "oi",
@@ -166,24 +165,24 @@
     }
   },
   "momentum": {
-    "iv_momentum": -4.077,
-    "iv_momentum_1d": -36.958,
-    "iv_level": "LOW",
-    "iv_rank": 0.1,
-    "skew_momentum": 1.981,
-    "skew": 7.601899813371582,
-    "term_structure_momentum": -0.4279,
-    "pc_ratio": 0.338,
+    "iv_momentum": 1.747,
+    "iv_momentum_1d": 12.15,
+    "iv_level": "HIGH",
+    "iv_rank": 96.5,
+    "skew_momentum": 5.807,
+    "skew": 11.428412660038562,
+    "term_structure_momentum": -0.1697,
+    "pc_ratio": 0.884,
     "pc_oi_ratio": 1.7298312600073902,
     "oi_flow": "put_building",
     "price_momentum": -0.0228,
     "volume_ratio": null,
-    "atm_iv": 0.0039162109375,
-    "expected_move_pct": 0.0,
-    "term_ratio": 0.5012767443020297
+    "atm_iv": 0.4950001672363281,
+    "expected_move_pct": 3.283515926793744,
+    "term_ratio": 0.7594376589553758
   },
   "confirmation": {
-    "iv_surge": false,
+    "iv_surge": true,
     "skew_surge": true,
     "volume_surge": null,
     "put_buy_flow": null,
@@ -210,35 +209,35 @@
         "has_prev": true,
         "new_listing": false,
         "atm_strike": 158.0,
-        "atm_call_price": 2.44,
+        "atm_call_price": 4.17,
         "atm_put_price": 2.38,
-        "atm_iv": 0.0039,
-        "expmove_pct": 3.05,
+        "atm_iv": 0.495,
+        "expmove_pct": 4.15,
         "activity": "HIGH",
-        "delta_exposure": -572804.0,
+        "delta_exposure": -285575.0,
         "top_delta_oi": [
           {
             "strike": 161.0,
             "type": "call",
             "delta_oi": 4222,
-            "last_price": 0.88,
-            "notional": 371536.0,
+            "last_price": 1.43,
+            "notional": 603746.0,
             "relevance": "OK",
             "distance_pct": 2.0,
-            "volume": 4373.0,
+            "volume": 1.0,
             "magnitude": "HIGH",
-            "r1": 96.55,
+            "r1": null,
             "contract_symbol": "XBI261211C00161000"
           },
           {
             "strike": 155.0,
             "type": "put",
             "delta_oi": 3419,
-            "last_price": 1.26,
-            "notional": 430793.99999999994,
+            "last_price": 0.5,
+            "notional": 170950.0,
             "relevance": "OK",
             "distance_pct": -1.8,
-            "volume": 35.0,
+            "volume": 1.0,
             "magnitude": "HIGH",
             "r1": null,
             "contract_symbol": "XBI261211P00155000"
@@ -267,21 +266,7 @@
             "confidence": "MEDIUM"
           }
         ],
-        "significant": [
-          {
-            "strike": 161.0,
-            "type": "call",
-            "delta_oi": 4222,
-            "last_price": 0.88,
-            "notional": 371536.0,
-            "relevance": "OK",
-            "distance_pct": 2.0,
-            "volume": 4373.0,
-            "magnitude": "HIGH",
-            "r1": 96.55,
-            "contract_symbol": "XBI261211C00161000"
-          }
-        ],
+        "significant": [],
         "max_pain": 160.0,
         "call_wall": {
           "strike": 161.0,
@@ -299,11 +284,11 @@
       {
         "expiration": "2026-12-18",
         "dte": 9,
-        "call_oi": 175724.0,
+        "call_oi": 175726.0,
         "put_oi": 102341.0,
         "call_oi_prev": 174516.0,
         "put_oi_prev": 135534.0,
-        "call_delta_oi": 1208.0,
+        "call_delta_oi": 1210.0,
         "put_delta_oi": -33193.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
@@ -312,12 +297,12 @@
         "has_prev": true,
         "new_listing": false,
         "atm_strike": 158.0,
-        "atm_call_price": 3.5,
+        "atm_call_price": 5.05,
         "atm_put_price": 3.62,
-        "atm_iv": 0.002,
-        "expmove_pct": 4.51,
+        "atm_iv": 0.397,
+        "expmove_pct": 5.49,
         "activity": "HIGH",
-        "delta_exposure": -240890.0,
+        "delta_exposure": -574809.0,
         "top_delta_oi": [
           {
             "strike": 35.0,
@@ -411,20 +396,20 @@
         "atm_strike": 158.0,
         "atm_call_price": 8.41,
         "atm_put_price": 2.17,
-        "atm_iv": 0.002,
+        "atm_iv": 0.3692,
         "expmove_pct": 6.7,
         "activity": "MEDIUM",
-        "delta_exposure": 12855.0,
+        "delta_exposure": 11852.0,
         "top_delta_oi": [
           {
             "strike": 148.0,
             "type": "put",
             "delta_oi": 203,
-            "last_price": 1.36,
-            "notional": 27608.000000000004,
+            "last_price": 0.87,
+            "notional": 17661.0,
             "relevance": "OK",
             "distance_pct": -6.3,
-            "volume": 3.0,
+            "volume": 2.0,
             "magnitude": "MEDIUM",
             "r1": null,
             "contract_symbol": "XBI261224P00148000"
@@ -493,22 +478,22 @@
         "has_prev": true,
         "new_listing": false,
         "atm_strike": 158.0,
-        "atm_call_price": 7.7,
+        "atm_call_price": 5.96,
         "atm_put_price": 4.75,
-        "atm_iv": 0.002,
-        "expmove_pct": 7.88,
+        "atm_iv": 0.3709,
+        "expmove_pct": 6.78,
         "activity": "HIGH",
-        "delta_exposure": -15080.0,
+        "delta_exposure": -28698.0,
         "top_delta_oi": [
           {
             "strike": 140.0,
             "type": "put",
             "delta_oi": 486,
-            "last_price": 0.49,
-            "notional": 23814.0,
+            "last_price": 0.43,
+            "notional": 20898.0,
             "relevance": "LOW",
             "distance_pct": -11.3,
-            "volume": 377.0,
+            "volume": 8.0,
             "magnitude": "MEDIUM",
             "r1": null,
             "contract_symbol": "XBI261231P00140000"
@@ -578,15 +563,15 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 21.81999969482422,
+    "vix": 20.829999923706055,
     "vol_environment": {
       "vix": {
-        "value": 21.81999969482422,
-        "timestamp": "2026-12-09T09:08:46-05:00",
+        "value": 20.829999923706055,
+        "timestamp": "2026-12-09T10:20:44-05:00",
         "basis": "intraday",
         "prior_close": 21.829999923706055,
-        "change_1d_pct": -0.05,
-        "change_5d_pct": 18.72
+        "change_1d_pct": -4.58,
+        "change_5d_pct": 13.33
       },
       "regime": {
         "label": "ELEVATED",
@@ -594,10 +579,10 @@
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 21.81999969482422,
-          "vix_1d_pct": -0.05,
-          "vix_5d_pct": 18.72,
-          "vix_percentile_20d": 35.0,
+          "vix_level": 20.829999923706055,
+          "vix_1d_pct": -4.58,
+          "vix_5d_pct": 13.33,
+          "vix_percentile_20d": 30.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
@@ -614,9 +599,9 @@
         "display": false
       }
     },
-    "day_high": 161.0,
-    "day_low": 157.0800018310547,
-    "day_open": 160.88999938964844,
+    "day_high": 161.31500244140625,
+    "day_low": 158.21499633789062,
+    "day_open": 158.66000366210938,
     "max_pain": 160.0,
     "max_pain_monthly": 158.0,
     "notes": null
@@ -645,5 +630,5 @@
     "note": "跨源衔接（CBOE → YFINANCE，隔 1 个交易日）：口径同源但含少量合约噪声，仅作参考"
   },
   "data_as_of": "2026-11-26",
-  "snapshot_hash": "3a5f45c4956428f075c2bbd0284acd86db0ef6982bce70d613827062228bcdae"
+  "snapshot_hash": "314ab0de6db524ba99887b25f3c52423ded88f8f5d30899c2c44863375494df6"
 }
