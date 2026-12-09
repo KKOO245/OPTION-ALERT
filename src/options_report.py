@@ -377,6 +377,7 @@ def main():
                 prev_meta, now.date().isoformat(), source,
                 fresh_streak=int(probe.get("fresh_streak") or 0),
                 min_fresh_runs=int(_dfr.get("min_recovery_fresh_runs", 2)),
+                just_recovered=bool(probe.get("just_recovered")),
             )
             # 基准不可用（缺口/同日重复/恢复首日）时不把上一份快照喂给指标层，
             # 免得算出"跨源/跨多日"的假变化

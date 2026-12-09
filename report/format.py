@@ -24,9 +24,23 @@ def fmt_pct(v: Any, digits: int = 1) -> str:
         return str(v)
 
 
-def ticker_heading(ticker: str) -> str:
-    """ticker 大标题：独立成行 + 前后空行，杜绝小字标题。"""
-    return f"\n## {ticker}\n"
+def source_label(source: Any) -> str:
+    """数据源展示名：CBOE / YAHOO。"""
+    s = str(source or "").lower()
+    if s.startswith("yf") or s.startswith("yahoo"):
+        return "YAHOO"
+    if s.startswith("cboe"):
+        return "CBOE"
+    return str(source or "?").upper()
+
+
+def ticker_heading(ticker: str, source: Any = None) -> str:
+    """ticker 大标题：独立成行 + 前后空行，杜绝小字标题。
+
+    有数据源时带上标签（PLTR---YAHOO），一眼看出哪些标的走了降级源。
+    """
+    tag = f"{ticker}---{source_label(source)}" if source else ticker
+    return f"\n## {tag}\n"
 
 
 def code_block(text: str) -> str:

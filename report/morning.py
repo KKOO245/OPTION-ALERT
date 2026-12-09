@@ -1009,7 +1009,7 @@ def ticker_morning(
 ) -> str:
     """单个标的的晨报区块（不含标题/市场/日历）。"""
     ticker = snapshot.get("ticker", "?")
-    lines: List[str] = [ticker_heading(ticker)]
+    lines: List[str] = [ticker_heading(ticker, snapshot.get("data_source"))]
     stale_note = None
     if prev_snapshot:
         p = prev_snapshot.get("spot")

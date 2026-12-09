@@ -65,16 +65,23 @@ def record_probe(root, ticker: str, cboe_fresh: bool, today: str,
                  reason: str = "") -> dict:
     """记录一次新鲜度探测，返回该标的当前状态。
 
-    fresh_streak：连续读到新鲜的次数。恢复判定靠它（>=2 才算恢复稳定）。
+    fresh_streak：连续读到新鲜的次数。
+    just_recovered：**本次**是否发生了"上一次确实是冻结、这一次变新鲜"的真实恢复。
+    全新状态（第一次见到这个标的、或状态文件被清空）不算恢复——否则每个标的都会
+    被误判成"刚恢复"，全链 ΔOI 集体变 N/A（2026-12-08 首日上线的真实事故）。
     """
     state = load_state(root)
+    entry = state["tickers"].get(ticker.upper())
+    prev_fresh = (entry or {}).get("cboe_fresh")
     t = state["tickers"].setdefault(ticker.upper(), {})
+    just_recovered = bool(cboe_fresh and prev_fresh is False)
     if cboe_fresh:
         t["fresh_streak"] = int(t.get("fresh_streak") or 0) + 1
     else:
         t["fresh_streak"] = 0
     t["last_probe_date"] = today
     t["cboe_fresh"] = bool(cboe_fresh)
+    t["just_recovered"] = just_recovered
     if reason:
         t["stale_reason"] = reason
     elif cboe_fresh:
@@ -84,7 +91,8 @@ def record_probe(root, ticker: str, cboe_fresh: bool, today: str,
 
 
 def classify_baseline(prev_meta, today: str, today_source: str,
-                      fresh_streak: int = 99, min_fresh_runs: int = 2) -> dict:
+                      fresh_streak: int = 99, min_fresh_runs: int = 2,
+                      just_recovered: bool = False) -> dict:
     """判定 ΔOI 的口径。返回 {policy, gap_days, confidence, note}。
 
     policy 取值：
@@ -126,7 +134,7 @@ def classify_baseline(prev_meta, today: str, today_source: str,
                      f"口径同源但含少量合约噪声，仅作参考"),
         }
 
-    if cur_source == "cboe" and fresh_streak < max(1, int(min_fresh_runs)):
+    if just_recovered and cur_source == "cboe" and fresh_streak < max(1, int(min_fresh_runs)):
         return {
             "policy": "recovery", "gap_days": 1, "confidence": CONF_NONE,
             "note": "CBOE 冻结后恢复首日，基线重建中，ΔOI 不计算",

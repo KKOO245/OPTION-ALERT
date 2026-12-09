@@ -113,11 +113,32 @@ def test_policy_same_day_blocked():
 
 
 def test_policy_recovery_needs_two_fresh_runs():
+    """真实恢复（上一次确实是冻结）→ 恢复首日不出数；连续 2 次新鲜后恢复出数。"""
     base = {"date": "2026-12-07", "data_source": "cboe"}
-    p1 = ss.classify_baseline(base, "2026-12-08", "cboe", fresh_streak=1)
-    p2 = ss.classify_baseline(base, "2026-12-08", "cboe", fresh_streak=2)
+    p1 = ss.classify_baseline(base, "2026-12-08", "cboe", fresh_streak=1, just_recovered=True)
+    p2 = ss.classify_baseline(base, "2026-12-08", "cboe", fresh_streak=2, just_recovered=True)
     assert p1["policy"] == "recovery" and p1["confidence"] == "NONE"
     assert p2["policy"] == "same_source" and p2["confidence"] == "HIGH"
+
+
+def test_policy_fresh_state_is_not_recovery():
+    """全新状态（状态文件清空/首次上线）不得被当成"刚恢复"，否则全链 ΔOI 集体 N/A。"""
+    base = {"date": "2026-12-07", "data_source": "cboe"}
+    p = ss.classify_baseline(base, "2026-12-08", "cboe", fresh_streak=1, just_recovered=False)
+    assert p["policy"] == "same_source" and p["confidence"] == "HIGH"
+
+
+def test_record_probe_flags_only_real_recovery():
+    tmp = tempfile.mkdtemp()
+    try:
+        t1 = ss.record_probe(tmp, "SPY", cboe_fresh=True, today="2026-12-08")
+        assert t1["just_recovered"] is False  # 第一次见到，不算恢复
+        t2 = ss.record_probe(tmp, "SPY", cboe_fresh=False, today="2026-12-08")
+        assert t2["just_recovered"] is False
+        t3 = ss.record_probe(tmp, "SPY", cboe_fresh=True, today="2026-12-09")
+        assert t3["just_recovered"] is True   # 冻结 → 新鲜，才是真恢复
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def test_policy_no_baseline():
@@ -199,6 +220,14 @@ def test_ticker_section_shows_source_tag():
     )
     assert "## PLTR---YAHOO" in text
     assert "CBOE 文档冻结" in text
+
+
+def test_ticker_heading_carries_source_tag():
+    from report.format import ticker_heading
+
+    assert "## PLTR---YAHOO" in ticker_heading("PLTR", "yfinance")
+    assert "## XBI---CBOE" in ticker_heading("XBI", "cboe")
+    assert ticker_heading("QQQ") == "\n## QQQ\n"  # 无来源时保持原样
 
 
 def test_appendix_line_shows_source_tag():
