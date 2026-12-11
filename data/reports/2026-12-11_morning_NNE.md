@@ -1,10 +1,10 @@
-# 期权晨报 2026-12-11（快照 10:20 ET）
+# 期权晨报 2026-12-11（快照 11:06 ET）
 
 📊 市场环境
 
-SPY $704.45 ｜ QQQ $637.71
-VIX 25.71 ↓2.0%（5D +18.6%） ｜ Vol Regime: STRESS
-CNN 恐惧贪婪 24.0（extreme fear）
+SPY $706.85 ｜ QQQ $640.57
+VIX 24.00 ↓8.5%（5D +10.8%） ｜ Vol Regime: ELEVATED
+CNN 恐惧贪婪 24.5（extreme fear）
 全市场 P/C OI（OCC 结算 08-28，2023-06 以来）: Equity 0.75（分位 12%） ｜ Index 0.94（分位 11%）
 ⇒ 全市场个股期权存量 Put/Call = 0.75，Call 侧明显更重，815 个结算日中只高于 12% 的交易日，处于历史低位区间
 ⇒ 全市场指数期权存量 Put/Call = 0.94，接近均衡略偏 Call，815 个结算日中只高于 11% 的交易日，处于历史低位区间
@@ -27,17 +27,17 @@ CNN 恐惧贪婪 24.0（extreme fear）
 📋 昨日晚报 → 今日晨报（只列关键项，低于阈值不单列）
 NNE  昨收 7.01 → 今开 7.10（+1.3%） | 较昨收变动（含盘初走势） ｜ 今日高 7.26 ｜ 低 6.85
 
-Options: P/C成交量 0.25 | OI比 0.29 | ATM IV 118.8% | Skew -110.2pp | Term 0.83 | ExpMove ±13.3%（近端） | Rank 69%
-量化视角： IV 中性（Rank 69%）｜期限结构倒挂（Term 0.83，近月 IV 高于远月）｜Put 保护异常便宜（Skew -110.2pp，Put IV < Call IV）｜存量 Call 偏重（OI比 0.29）——观察点，非方向信号
-   ⇒ Put/Call Volume: 0.25×（Call 成交量高于 Put）→ 方向 Unknown
+Options: P/C成交量 0.21 | OI比 0.29 | ATM IV 119.5% | Skew 11.4pp | Term 0.85 | ExpMove ±11.8%（近端） | Rank 70%
+量化视角： IV 中性（Rank 70%）｜期限结构倒挂（Term 0.85，近月 IV 高于远月）｜保护溢价显著（Skew 11.4pp，Put 明显贵于 Call）｜存量 Call 偏重（OI比 0.29）——观察点，非方向信号
+   ⇒ Put/Call Volume: 0.21×（Call 成交量高于 Put）→ 方向 Unknown
    ⇒ Put/Call OI: 0.29×（存量 Call 仓位高于 Put）→ 存量 Call-dominant
    ⇒ 两者结构一致
    ⇒ 当日成交 vs 存量仓位：当日成交偏 Call，存量Call-dominant
-   ExpMove 期限化（expmove_v1）: 12-18（7D）±13.3% ｜ 12-31（20D）±18.8% ｜ 01-08（28D）±20.5%
-   ⇒ IV–VIX Spread: +93.0pp*（*近月 ATM IV − VIX；期限未对齐，仅作相对波动率 Proxy，不直接代表期权定价贵/便宜）
+   ExpMove 期限化（expmove_v1）: 12-18（7D）±11.8% ｜ 12-31（20D）±18.4% ｜ 01-08（28D）±20.1%
+   ⇒ IV–VIX Spread: +95.5pp*（*近月 ATM IV − VIX；期限未对齐，仅作相对波动率 Proxy，不直接代表期权定价贵/便宜）
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
 Gamma Regime: POSITIVE（模型分类） | GEX(存量) nan | GEX Change vs 上次快照 nan | Flip: NO_CROSS
-🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 待盘点 ｜ IV 有效性: VALID 172 / LOW 117 / INVALID 32
+🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 待盘点 ｜ IV 有效性: VALID 173 / LOW 117 / INVALID 31
 结构观察区: NO_CROSS
 量化视角： 正 Gamma（nan万，无历史分位）｜GEX 变化（nan万）——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
@@ -53,7 +53,7 @@ Gamma Regime: POSITIVE（模型分类） | GEX(存量) nan | GEX Change vs 上�
    ⇒ 净增2张（量数据缺失），以日内换手为主
 量化视角： 3 个事件合计 ΔOI ≈ 16 张（Put 4 / Call 12），跨 2 个期限｜Put 增仓为主（孤立/局部，暂不构成模式推断）——方向未知，观察连续性，观察点，非方向信号
 🎯 今日到期（0DTE）
-存量OI: C 2.0k / P 0.6k，今日成交量: C 0.7k / P 0.2k，平值价格ATM: C $0.17 / P $0.17 ｜ ATM IV 118.8%，预期波动 ±5.1%，Max Pain 9
+存量OI: C 2.0k / P 0.6k，今日成交量: C 0.7k / P 0.1k，平值价格ATM: C $0.17 / P $0.17 ｜ ATM IV 119.5%，预期波动 ±5.0%，Max Pain 9
 Top ΔOI: P 16 -3 ｜ C 10 -2 ｜ C 11 -1
 
 📆 Forward Expiration Structure
@@ -64,15 +64,15 @@ Top ΔOI: P 16 -3 ｜ C 10 -2 ｜ C 11 -1
 01-08  C +0 / P +0 ｜ Activity LOW ｜ 28D（新行权价 C nan / P nan）
 
 📆 12-18 Forward Structure
-存量OI: C nan / P nan，今日变化ΔOI: C +10 / P +0（新行权价 C nan / P nan），平值价格ATM: C $0.50 / P $0.42 ｜ ATM IV 117.6%，净 delta 敞口 162 shares
+存量OI: C nan / P nan，今日变化ΔOI: C +10 / P +0（新行权价 C nan / P nan），平值价格ATM: C $0.41 / P $0.42 ｜ ATM IV 106.0%，净 delta 敞口 182 shares
 仓位参考: Max Pain 10
-量化解读： ATM IV 117.6%｜历史 Rank 69%（近端代理）｜IV/RV 1.30×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 162 股
+量化解读： ATM IV 106.0%｜历史 Rank 70%（近端代理）｜IV/RV 1.17×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 正 182 股
 
-12-24（Activity LOW）仓位参考: Max Pain 11 ｜ Call Wall 6.5（-6.1%，弱）（OI nan） ｜ Put Wall 7.5（+8.4%，弱）（OI 7）
+12-24（Activity LOW）仓位参考: Max Pain 11 ｜ Call Wall 6.5（-8.0%，弱）（OI nan） ｜ Put Wall 7.5（+6.2%，弱）（OI 7）
 
-12-31（Activity LOW）仓位参考: Max Pain 10 ｜ Put Wall 6.5（-6.1%）（OI 77）
+12-31（Activity LOW）仓位参考: Max Pain 10 ｜ Put Wall 6.5（-8.0%）（OI 77）
 
-01-08（Activity LOW）仓位参考: Max Pain 9 ｜ Call Wall 7（+1.2%，弱）（OI nan） ｜ Put Wall 7（+1.2%，弱）（OI 5）
+01-08（Activity LOW）仓位参考: Max Pain 9 ｜ Call Wall 7（-0.9%，弱）（OI nan） ｜ Put Wall 7（-0.9%，弱）（OI 5）
 
 数据质量: 行情 A ｜ 期权结构 A ｜ 流向 C ｜ 做市商机制 C —— Flow 相关层（Activity 连续性、做市商机制解读）置信度受限。
 Setup C v1 — Core Conditions
@@ -81,6 +81,6 @@ Confirmation: ✓ 0 ｜ ✗ 1 ｜ ? 1（? put_buy_confirmation）
 验证状态: N=0 ｜ OOS Lift N/A ｜ CI 下界 N/A
 Target: 3D_mdd >= 0.03 — PENDING（evaluation date 待窗口结束）
 Status: 实验中，样本不足（N=0）
-环境: Vol STRESS（仅环境标签，不参与计票）
+环境: Vol ELEVATED（仅环境标签，不参与计票）
 
 数据溯源：完整表见附录 / thesis / analytics/daily/2026-12-11/NNE_morning.json
