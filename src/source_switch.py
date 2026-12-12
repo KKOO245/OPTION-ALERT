@@ -115,9 +115,16 @@ def classify_baseline(prev_meta, today: str, today_source: str,
     gap = trading_gap(prev_date, today)
 
     if gap <= 0:
+        if prev_date == str(today)[:10]:
+            return {
+                "policy": "same_day", "gap_days": 0, "confidence": CONF_NONE,
+                "note": f"基线是同一交易日（{prev_date}）写入的，重复对比无意义，ΔOI 不计算",
+            }
+        # 日期不同但交易日差为 0 → 今天不是交易日（周末/假日）。不能说成"同一交易日"。
         return {
-            "policy": "same_day", "gap_days": 0, "confidence": CONF_NONE,
-            "note": f"基线是同一交易日（{prev_date}）写入的，重复对比无意义，ΔOI 不计算",
+            "policy": "non_trading_day", "gap_days": 0, "confidence": CONF_NONE,
+            "note": (f"今天是 {today}，基线为 {prev_date}，两者之间没有交易日（今日非交易日），"
+                     f"ΔOI 不计算"),
         }
 
     if gap > 1:

@@ -602,6 +602,7 @@ _DELTA_POLICY_TXT = {
     "recovery": "基准重建（CBOE 恢复首日，ΔOI 不计算）",
     "gap": "基准重建（中间有数据缺口，ΔOI 不计算）",
     "same_day": "基准重建（同一交易日重复对比，ΔOI 不计算）",
+    "non_trading_day": "非交易日（ΔOI 不计算）",
     "no_baseline": "无基线（ΔOI 不计算）",
 }
 

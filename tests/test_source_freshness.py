@@ -372,3 +372,47 @@ def test_delta_baseline_falls_back_to_chain_history_on_same_day():
     finally:
         storage.HISTORY_DIR, storage.BASE_DIR, storage.CHAIN_HISTORY_DIR = orig
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---------- 交易日闸门（2026-12-12 周末误发事故） ----------
+def test_market_calendar_trading_day():
+    from src.market_calendar import is_trading_day, trading_day_reason
+
+    assert is_trading_day("2026-12-11") is True      # 周五
+    assert is_trading_day("2026-12-12") is False     # 周六
+    assert is_trading_day("2026-12-13") is False     # 周日
+    assert is_trading_day("2026-11-26") is False     # 感恩节
+    assert is_trading_day("2026-07-03") is False     # 独立日前移
+    assert is_trading_day("2026-12-14") is True      # 普通周一
+    assert "周六" in trading_day_reason("2026-12-12")
+    assert "休市日" in trading_day_reason("2026-11-26")
+
+
+def test_policy_non_trading_day_wording():
+    """日期不同但交易日差为 0 → 必须说"非交易日"，不能说成"同一交易日"。"""
+    base = {"date": "2026-12-11", "data_source": "cboe"}
+    p = ss.classify_baseline(base, "2026-12-12", "cboe", fresh_streak=9)
+    assert p["policy"] == "non_trading_day" and p["confidence"] == "NONE"
+    assert "非交易日" in p["note"] and "同一交易日" not in p["note"]
+
+
+def test_report_policy_text_has_non_trading_day():
+    from report.morning import _DELTA_POLICY_TXT
+
+    assert "non_trading_day" in _DELTA_POLICY_TXT
+    assert "非交易日" in _DELTA_POLICY_TXT["non_trading_day"]
+
+
+def test_workflow_inline_python_compiles():
+    """两个工作流里的内联 python 必须能编译（改坏了会整条流水线失效）。"""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    for name in ("daily-brief.yml", "daily-options-report.yml"):
+        text = (root / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        blocks = re.findall(r"<<'PY'\n(.*?)\n\s*PY\n", text, re.S)
+        assert blocks, f"{name} 里没找到内联 python"
+        for i, b in enumerate(blocks):
+            src = "\n".join(line[10:] if line.startswith(" " * 10) else line for line in b.splitlines())
+            compile(src, f"{name}#{i}", "exec")

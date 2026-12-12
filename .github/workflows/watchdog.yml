@@ -21,7 +21,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           python3 - <<'PY'
-          import datetime, json, os, urllib.request
+          import datetime, json, os, sys, urllib.request
           from zoneinfo import ZoneInfo
 
           now = datetime.datetime.now(ZoneInfo("America/Toronto"))
@@ -29,6 +29,12 @@ jobs:
           # 16:45-18:45 检查，让 17:00/18:00 两个整点槽都能触发
           if not (16 * 60 + 45 <= cur <= 18 * 60 + 45):
               print("非检查窗口，跳过")
+              raise SystemExit(0)
+          # 交易日闸门：周末/假日不产出报告，这里也不该报警（否则每个周末都会误报漏发）
+          sys.path.insert(0, "src")
+          from market_calendar import is_trading_day, trading_day_reason
+          if not is_trading_day(now.date()):
+              print(f"{trading_day_reason(now.date())}，看门狗跳过")
               raise SystemExit(0)
 
           today = now.date().isoformat()

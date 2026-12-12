@@ -2,8 +2,9 @@ name: 定时调度测试
 
 on:
   schedule:
-    # 每 5 分钟一次，用于验证 GitHub 定时调度是否派发（测试完请禁用或删除本工作流）
-    - cron: "*/5 * * * *"
+    # 每天一次，仅用于验证 GitHub 定时调度是否仍在派发。
+    # 原为每 5 分钟一次（288 次/天），纯空跑占额度且只 echo 不告警，改为每日一次。
+    - cron: "0 12 * * *"
   workflow_dispatch:
 
 permissions:

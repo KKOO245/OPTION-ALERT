@@ -44,6 +44,7 @@ POLICY_TXT = {
     "cross_source": "跨源衔接（LOW，仅参考）",
     "gap": "缺口，不出数",
     "same_day": "同日重复，不出数",
+    "non_trading_day": "非交易日，不出数",
     "no_baseline": "无基线，不出数",
     "recovery": "恢复首日，不出数",
 }

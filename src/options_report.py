@@ -281,6 +281,18 @@ def main():
 
     is_forced = os.environ.get("FORCE_SEND", "false").lower() == "true"
     today_str = now.date().isoformat()
+    # 交易日硬闸：GitHub 会把错过的定时任务推迟补派（2026-12-12 周六就因此发了一份简报），
+    # 工作流侧的时间检查只判小时窗口，这里再判一次，周末/假日默认不生成、不发送。
+    # 需要周末手动补发时显式设 FORCE_SEND=true。
+    try:
+        from market_calendar import is_trading_day, trading_day_reason
+
+        if not is_forced and not is_trading_day(now.date()):
+            print(f"[跳过] {trading_day_reason(now.date())}，不生成报告。"
+                  f"如需强制生成请设 FORCE_SEND=true。")
+            return
+    except Exception as e:  # noqa: BLE001
+        print(f"[警告] 交易日历检查失败（按交易日处理）: {e}")
     if not is_forced and already_sent_today(session_name, today_str):
         print(f"「{session_name}」今天({today_str})已发送过，跳过重复触发。")
         return

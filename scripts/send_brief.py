@@ -554,6 +554,19 @@ def main() -> int:
             return 1
         day = _parse_created(latest.get("created_at"))[0]
 
+    # 交易日硬闸：周末/假日默认不发简报（GitHub 会推迟补派定时任务，2026-12-12 周六
+    # 就是这样把早简报发出去的）。手动测试/补发请加 --allow-stale。
+    if not args.allow_stale:
+        try:
+            sys.path.insert(0, str(ROOT / "src"))
+            from market_calendar import is_trading_day, trading_day_reason
+
+            if not is_trading_day(day):
+                print(f"[跳过] {trading_day_reason(day)}，不发简报（手动补发请加 --allow-stale）")
+                return 0
+        except Exception as e:  # noqa: BLE001
+            print(f"[警告] 交易日历检查失败（按交易日处理）: {e}")
+
     tickers = _load_universe(data_root, args.tickers)
     loaded = []
     skipped = []

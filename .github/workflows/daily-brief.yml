@@ -44,20 +44,27 @@ jobs:
           FORCE_SEND: ${{ github.event.inputs.force_send }}
         run: |
           python3 - <<'PY'
-          import datetime, os
+          import datetime, os, sys
           from zoneinfo import ZoneInfo
           now = datetime.datetime.now(ZoneInfo("America/Toronto"))
           force = os.environ.get("FORCE_SEND", "false").lower() == "true"
           run = force
+          reason = "强制模式"
           if not run:
+              sys.path.insert(0, "src")
+              from market_calendar import is_trading_day, trading_day_reason
               cur = now.hour * 60 + now.minute
-              # 简报晨报目标 08:00，容差 270 分钟（到 12:30）
-              # 简报晚报目标 16:30，容差 180 分钟（到 19:30）
-              run = any(
+              # 简报晨报目标 09:08，容差到 12:33；简报晚报目标 21:00，容差到 23:00
+              in_window = any(
                   0 <= cur - (h * 60 + m) <= tol
                   for (h, m), tol in (((9, 8), 205), ((21, 0), 120))
               )
-          print(f"多伦多时间 {now:%Y-%m-%d %H:%M}，需要运行={run}")
+              # 交易日闸门：GitHub 会把错过的定时任务推迟补派，2026-12-12 周六 10:23
+              # 就是这样把早简报发出去的。只判小时窗口不足以防住。
+              trading = is_trading_day(now.date())
+              run = in_window and trading
+              reason = trading_day_reason(now.date()) + ("，在发送窗口内" if in_window else "，不在发送窗口")
+          print(f"多伦多时间 {now:%Y-%m-%d %H:%M}，{reason}，需要运行={run}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
               f.write(f"run_needed={'true' if run else 'false'}\n")
           PY
