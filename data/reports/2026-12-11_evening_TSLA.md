@@ -1,4 +1,4 @@
-# 期权晚报 2026-12-11（快照 16:40 ET）
+# 期权晚报 2026-12-11（快照 21:00 ET）
 
 📊 市场环境
 
@@ -11,7 +11,7 @@ CNN 恐惧贪婪 24.5（extreme fear）
 
 ⇒ VIX ↑ = SPX 期权隐含的近 30 日预期波动率上升；不判方向，不进入 Direction Edge。
 
-📌 数据源：CBOE（源文档 2026-12-11 21:40） ｜ ΔOI 口径：同源日环比（HIGH，可作观察依据）
+📌 数据源：CBOE（源文档 2026-12-12 01:04） ｜ ΔOI 口径：同源日环比（HIGH，可作观察依据）
 
 ## 📅 本周重要美国宏观日历（仅【高】，美东时间）
 - 本周剩余时间暂无【高】重要性美国数据公布
@@ -30,31 +30,37 @@ CNN 恐惧贪婪 24.5（extreme fear）
 TSLA: 今开 345.82 → 收盘 349.17（+1.0%） ｜ 今日高 352.95 ｜ 低 343.60 ｜ 昨收 347.87 → 收盘 349.17（+0.4%）
 Target 状态: 无待验证 Target（今日无 Setup 触发）
 
-Options: P/C成交量 0.73 | OI比 1.36 | ATM IV 36.3% | Skew -5.9pp | Term 1.47 | ExpMove ±2.7%（近端） | Rank 8%
-量化视角： IV 历史低位（Rank 8%，期权偏便宜）｜期限结构正常偏陡（Term 1.47）｜Put 保护异常便宜（Skew -5.9pp，Put IV < Call IV）｜当日成交与存量接近均衡——观察点，非方向信号
-   ⇒ Put/Call Volume: 0.73×（Call 成交量高于 Put）→ 方向 Unknown
-   ⇒ Put/Call OI: 1.36×（存量 Put 仓位高于 Call）→ 存量 Put-dominant
-   ⇒ 两者结构不一致
-   ⇒ 当日成交 vs 存量仓位：当日成交偏 Call，存量Put-dominant
+Options: P/C成交量 0.68 | OI比 0.39 | ATM IV 37.1% | Skew 2.8pp | Term 1.44 | ExpMove ±2.7%（近端） | Rank 8%
+量化视角： IV 历史低位（Rank 8%，期权偏便宜）｜期限结构正常偏陡（Term 1.44）｜保护溢价中性（Skew 2.8pp）｜存量 Call 偏重（OI比 0.39）——观察点，非方向信号
+   ⇒ Put/Call Volume: 0.68×（Call 成交量高于 Put）→ 方向 Unknown
+   ⇒ Put/Call OI: 0.39×（存量 Call 仓位高于 Put）→ 存量 Call-dominant
+   ⇒ 两者结构一致
+   ⇒ 当日成交 vs 存量仓位：当日成交偏 Call，存量Call-dominant
    ExpMove 期限化（expmove_v1）: 12-14（3D）±2.7% ｜ 12-16（5D）±4.5% ｜ 12-18（7D）±0.0% ｜ 12-21（10D）±6.5%
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
-Gamma Regime: NEGATIVE（模型分类） | GEX(存量) -1,775,512 | GEX Change vs 上次快照 29,305,643 | Flip: Primary Flip: 349.66（PRIMARY，全链重定价 + 覆盖达标）
-🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 86%（带内） ｜ IV 有效性: VALID 1122 / LOW 384 / INVALID 1546
+Gamma Regime: NEGATIVE（模型分类） | GEX(存量) -12,248,720 | GEX Change vs 上次快照 18,832,435 | Flip: Primary Flip: 352.98（PRIMARY，全链重定价 + 覆盖达标）
+🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 98%（带内） ｜ IV 有效性: VALID 1104 / LOW 329 / INVALID 1209
    ⇒ 全链负Gamma，波动易被放大（模型层）
-结构观察区: Primary Flip 349.66（全链重定价，覆盖 86%）
-最近结构参考: Flip 350（现价低于该位 0.1%）
-量化视角： 负 Gamma（178万，无历史分位）｜负 Gamma 缓解（+2931万）｜现价位于 Flip 下方 0.14%——观察点，非方向信号
+结构观察区: Primary Flip 352.98（全链重定价，覆盖 98%）
+最近结构参考: Flip 353（现价低于该位 1.1%）
+量化视角： 负 Gamma（1225万，无历史分位）｜负 Gamma 缓解（+1883万）｜现价位于 Flip 下方 1.08%——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
-• 支撑/压力参考：上方 358（MaxPain，仅结算参考）。
-• Gamma 区域：切换参考 350（全链重定价，覆盖 86%）。
+• 支撑/压力参考：上方 355（MaxPain，仅结算参考）。
+• Gamma 区域：切换参考 353（全链重定价，覆盖 98%）。
 • 做市商（条件机制）：若 Scenario A + 负 Gamma 成立，跌破关键位下方可能对应顺周期卖出压力增加；实际做市商对冲流量不可观测。Scenario B → 方向相反。不进入方向决策。
 • 失效参考：跌破关键位结构参考失效（结构性参考，非预测）。
 🔺 Activity（事实层，方向 Unknown）
-01-15 400.0C — Vol 4,990 | 最新价 $5.20 | OI 23673→27282 (ΔOI +3609张) | ΔOI/Volume 72.3% | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增3609张（+15.2% vs前日OI），连续性待观察（方向未知）
-12-24 345.0C — Vol 3,578 | 最新价 $15.80 | OI 36→3211 (ΔOI +3175张) | ΔOI/Volume 88.7% | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增3175张（+8819.4% vs前日OI），连续性待观察（方向未知）
-量化视角： 2 个事件合计 ΔOI ≈ 6,784 张（Put 0 / Call 6,784），跨 2 个期限——方向未知，观察连续性，观察点，非方向信号
+12-18 360.0C — Vol 7,656 | 最新价 $5.65 | OI 10387→13429 (ΔOI +3042张) | ΔOI/Volume 39.7% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增3042张（+29.3% vs前日OI），连续性待观察（方向未知）
+12-18 372.5C — Vol 776 | 最新价 $2.48 | OI 2289→4384 (ΔOI +2095张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增2095张（+91.5% vs前日OI），连续性待观察（方向未知）
+12-18 377.5C — Vol 557 | 最新价 $1.85 | OI 559→2640 (ΔOI +2081张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增2081张（+372.3% vs前日OI），连续性待观察（方向未知）
+12-18 365.0C — Vol 3,195 | 最新价 $4.13 | OI 5613→7660 (ΔOI +2047张) | ΔOI/Volume 64.1% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增2047张（+36.5% vs前日OI），连续性待观察（方向未知）
+01-15 550.0C — Vol 95 | 最新价 $0.12 | OI 12143→14105 (ΔOI +1962张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: MEDIUM | 完整度: HIGH
+   ⇒ 放量且净增1962张（+16.2% vs前日OI），值得跟踪（方向未知）
+量化视角： 5 个事件合计 ΔOI ≈ 11,227 张（Put 0 / Call 11,227），跨 2 个期限——方向未知，观察连续性，观察点，非方向信号
 📆 Forward Expiration Structure
 
 12-14  C +8.3k / P +4.0k ｜ Activity HIGH ｜ 3D
