@@ -1,18 +1,18 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-15T09:08:51-05:00",
+  "created_at": "2026-12-15T10:20:41-05:00",
   "session": "morning",
   "source": "yfinance",
   "ticker": "ISRG",
-  "spot": 410.35,
+  "spot": 407.65,
   "regime": {
     "version": "regimes_v1",
     "trend": "UP",
-    "gamma": "POSITIVE",
-    "iv_level": "LOW",
+    "gamma": "NEGATIVE",
+    "iv_level": "NORMAL",
     "age": 1,
-    "transition": null
+    "transition": "SWITCH"
   },
   "location": {
     "price_location": null,
@@ -29,7 +29,7 @@
       "call": {
         "strike": 480.0,
         "oi": 2069.0,
-        "distance_pct": 16.97,
+        "distance_pct": 17.75,
         "dominance": 1.03,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -37,7 +37,7 @@
       "put": {
         "strike": 350.0,
         "oi": 4024.0,
-        "distance_pct": -14.71,
+        "distance_pct": -14.14,
         "dominance": 2.52,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -76,8 +76,8 @@
       "schema_version": "coverage_v1",
       "total_contracts": 567,
       "iv_valid": {
-        "VALID": 21,
-        "LOW_LIQUIDITY": 481,
+        "VALID": 324,
+        "LOW_LIQUIDITY": 178,
         "INVALID": 65
       },
       "strike_coverage_pct": 88.5,
@@ -96,16 +96,25 @@
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.000986552734375,
+      "atm_iv_near": 0.47180703979492183,
       "rv_5d": 0.416,
       "rv_20d": 0.325,
-      "ratio_5d": 0.002,
-      "ratio_20d": 0.003
+      "ratio_5d": 1.134,
+      "ratio_20d": 1.452
     },
     "event_overlap": null,
     "confluence": {
-      "families_in_band": 0,
-      "levels": []
+      "families_in_band": 1,
+      "levels": [
+        {
+          "type": "oi",
+          "price": 400.0
+        },
+        {
+          "type": "oi",
+          "price": 400.0
+        }
+      ]
     },
     "event_flag": {
       "flags": [
@@ -116,24 +125,24 @@
     }
   },
   "momentum": {
-    "iv_momentum": -2.728,
-    "iv_momentum_1d": -0.684,
-    "iv_level": "LOW",
-    "iv_rank": 0.0,
-    "skew_momentum": -92.923,
-    "skew": -44.14556236611587,
-    "term_structure_momentum": 0.2541,
-    "pc_ratio": 2.044,
+    "iv_momentum": 0.388,
+    "iv_momentum_1d": 46.398,
+    "iv_level": "NORMAL",
+    "iv_rank": 84.0,
+    "skew_momentum": -42.568,
+    "skew": 6.2097487930296404,
+    "term_structure_momentum": 0.6524,
+    "pc_ratio": 2.342,
     "pc_oi_ratio": 0.6499044355104462,
     "oi_flow": null,
-    "price_momentum": 0.0142,
+    "price_momentum": 0.0075,
     "volume_ratio": null,
-    "atm_iv": 0.000986552734375,
-    "expected_move_pct": 0.0,
-    "term_ratio": 0.5050681527968879
+    "atm_iv": 0.47180703979492183,
+    "expected_move_pct": 3.2871335704648597,
+    "term_ratio": 0.9033979078195418
   },
   "confirmation": {
-    "iv_surge": false,
+    "iv_surge": true,
     "skew_surge": false,
     "volume_surge": null,
     "put_buy_flow": null,
@@ -146,15 +155,15 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 23.559999465942383,
+    "vix": 24.6299991607666,
     "vol_environment": {
       "vix": {
-        "value": 23.559999465942383,
-        "timestamp": "2026-12-15T09:08:51-05:00",
+        "value": 24.6299991607666,
+        "timestamp": "2026-12-15T10:20:41-05:00",
         "basis": "intraday",
         "prior_close": 24.610000610351562,
-        "change_1d_pct": -4.27,
-        "change_5d_pct": 7.92
+        "change_1d_pct": 0.08,
+        "change_5d_pct": 12.83
       },
       "regime": {
         "label": "ELEVATED",
@@ -162,10 +171,10 @@
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 23.559999465942383,
-          "vix_1d_pct": -4.27,
-          "vix_5d_pct": 7.92,
-          "vix_percentile_20d": 45.0,
+          "vix_level": 24.6299991607666,
+          "vix_1d_pct": 0.08,
+          "vix_5d_pct": 12.83,
+          "vix_percentile_20d": 60.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
@@ -182,9 +191,9 @@
         "display": false
       }
     },
-    "day_high": 416.9700012207031,
-    "day_low": 402.510009765625,
-    "day_open": 408.489990234375,
+    "day_high": 414.3399963378906,
+    "day_low": 405.54998779296875,
+    "day_open": 414.3399963378906,
     "max_pain": 412.5,
     "max_pain_monthly": 430.0,
     "notes": null
@@ -209,7 +218,7 @@
   "data_source": "YAHOO",
   "data_doc_ts": "2026-11-23 15:15:52",
   "data_stale": true,
-  "data_stale_reason": "CBOE 期权链文档落后行情 527 小时（文档 2026-11-23 15:15）",
+  "data_stale_reason": "CBOE 期权链文档落后行情 528 小时（文档 2026-11-23 15:15）",
   "delta_policy": {
     "policy": "gap",
     "gap_days": 2,
@@ -217,5 +226,5 @@
     "note": "上次可用快照为 2026-12-11，中间缺 1 个交易日；ΔOI 是 2 天累计值而非日环比，不出数"
   },
   "data_as_of": "2026-11-23",
-  "snapshot_hash": "b31b528ce3b6ea7eed0902ef010772c3e524daf84596bf3ddc27a7b0cfe0a0cd"
+  "snapshot_hash": "34d39a71c34c9712aec71527275928b9b9dd42ded1e200140971b86ac880e3b5"
 }
