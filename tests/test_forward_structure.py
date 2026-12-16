@@ -238,6 +238,45 @@ def test_zero_dte_excluded():
     assert [e["expiration"] for e in out["expirations"]] == ["2026-08-28"]
 
 
+def test_nan_oi_does_not_crash_and_is_skipped():
+    """2026-12-16 SOXX 事故回归：基线或当前 OI 是 NaN 时不崩、不冒充 0、不参与 ΔOI。"""
+    nan = float("nan")
+    contracts = [
+        _c("N1C", "2026-09-18", "call", 100, 1000, 100, 1.0, 0.30, 0.50),
+        _c("N2C", "2026-09-18", "call", 105, nan, nan, nan, nan, nan),   # 当前 OI 缺失
+        _c("N3C", "2026-09-18", "call", 110, 200, 20, 1.0, 0.30, 0.20),
+    ]
+    prev = [
+        {"contract_symbol": "N1C", "openInterest": 900, "volume": 50},
+        {"contract_symbol": "N2C", "openInterest": 500, "volume": 10},     # 之前有数、今天缺失
+        {"contract_symbol": "N3C", "openInterest": nan, "volume": 5},      # 之前 NaN、今天有数
+    ]
+    out = _build(contracts=contracts, prev=prev, spot=100.0)
+    e = out["expirations"][0]
+    assert e["call_oi"] == 1200                 # 1000 + 200，NaN 不参与求和
+    assert e["call_oi_prev"] == 900             # 只有 N1C 两侧都有效
+    assert e["call_delta_oi"] == 100            # 不是 1000+200 - 900+500 之类的伪变化
+    assert e["missing_oi_contracts"] == 1
+    assert e["call_new_oi"] == 0                # 基线 NaN 的 N3C 不算"新上架"
+    assert [t["contract_symbol"] for t in e["top_delta_oi"]] == ["N1C"]
+    assert e["delta_exposure"] == 5000          # 仅 (1000-900) × 0.50 × 100
+
+
+def test_event_magnitude_nan_returns_unavailable():
+    from engine.annotations import event_magnitude
+
+    nan = float("nan")
+    # 当前或前值 OI 缺失 → 不出 ΔOI
+    for args in ((10, 100, nan), (10, nan, 110)):
+        m = event_magnitude(*args)
+        assert m["delta_oi"] is None
+        assert m["magnitude"] == "LOW"
+    # 仅成交量缺失：ΔOI 仍可算，但 r1 置 None
+    m = event_magnitude(nan, 100, 110)
+    assert m["delta_oi"] == 10
+    assert m["r1"] is None
+
+
 def test_config_root_accepts_repo_root():
     """回归：options_report 传仓库根目录（BASE_DIR）也能找到 thresholds.yaml（8/25 线上事故）。"""
     out = _build(config_root=fs.BASE_DIR)

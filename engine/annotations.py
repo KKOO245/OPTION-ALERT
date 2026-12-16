@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 FORBIDDEN_WORDS = ("买", "卖", "开仓", "平仓", "看多", "看空", "偏空", "偏多", "避险买盘")
@@ -85,15 +86,29 @@ def event_magnitude(
     r2_hi = t.get("r2_pct", {}).get("high", 20)
     oi_lo = t.get("oi_abs", {}).get("low", 50)
     oi_hi = t.get("oi_abs", {}).get("high", 500)
-    if oi_now is None:
-        return {"r1": None, "r2": None, "r3": None, "score": 0, "magnitude": "LOW", "delta_oi": None}
-    delta = float(oi_now) - float(oi_prev or 0)
+    def _finite(v):
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) else None
+
+    empty = {"r1": None, "r2": None, "r3": None, "score": 0, "magnitude": "LOW", "delta_oi": None}
+    oi_now_v = _finite(oi_now)
+    if oi_now_v is None:
+        return dict(empty)
+    # 基线是 NaN/非有限数 → 没有有效前值，不出 ΔOI（不冒充 0）
+    oi_prev_v = 0.0 if oi_prev is None else _finite(oi_prev)
+    if oi_prev_v is None:
+        return dict(empty)
+    vol_v = _finite(vol)
+    delta = oi_now_v - oi_prev_v
     ad = abs(delta)
     # 成交量不完整判定：单笔成交最多使 OI 变化 ±1，故 |ΔOI| 不可能超过当日成交量；
     # 超过即成交量数据缺失/不完整 → r1 置 None，避免 ΔOI/Volume 出现荒谬比例
-    vol_complete = vol is not None and vol > 0 and ad <= vol
-    r1 = (ad / vol * 100.0) if vol_complete else None
-    r2 = (ad / float(oi_prev) * 100.0) if oi_prev else None
+    vol_complete = vol_v is not None and vol_v > 0 and ad <= vol_v
+    r1 = (ad / vol_v * 100.0) if vol_complete else None
+    r2 = (ad / oi_prev_v * 100.0) if oi_prev_v else None
     score = 0
     score += 1 if r1 is not None and r1 >= r1_lo else 0
     score += 1 if r1 is not None and r1 >= r1_hi else 0

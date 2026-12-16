@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import datetime
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -31,9 +32,10 @@ _DEFAULTS = {
 
 def _num(v):
     try:
-        return float(v)
+        f = float(v)
     except (TypeError, ValueError):
         return None
+    return f if math.isfinite(f) else None
 
 
 def _load_cfg(config_root: Optional[str]) -> Dict[str, Any]:
@@ -56,14 +58,20 @@ def _contract_rows(contracts: Optional[List[Dict[str, Any]]]) -> List[Dict[str, 
             typ = str(c.get("type") or "").lower()
             if typ not in ("call", "put"):
                 continue
+            strike = float(c.get("strike"))
+            if not math.isfinite(strike):
+                continue
+            exp_raw = c.get("expiration")
+            vol = _num(c.get("volume"))
             rows.append({
                 "symbol": c.get("contract_symbol"),
-                "expiration": str(c.get("expiration") or "")[:10],
+                "expiration": str(exp_raw)[:10] if exp_raw is not None else "",
                 "type": typ,
-                "strike": float(c.get("strike")),
+                "strike": strike,
                 "last": _num(c.get("last")),
-                "volume": float(c.get("volume") or 0),
-                "oi": float(c.get("open_interest") or 0),
+                "volume": vol if vol is not None else 0.0,
+                # NaN/缺失 → None：这是"未知"，不是 0；ΔOI 时跳过，不冒充变化
+                "oi": _num(c.get("open_interest")),
                 "iv": _num(c.get("iv")),
                 "delta": _num(c.get("delta")),
             })
@@ -82,6 +90,8 @@ def _iter_prev_rows(prev) -> List[Any]:
 
 
 def _prev_oi_map(prev) -> Dict[str, float]:
+    """基线合约 → OI。基线 OI 是 NaN/缺失时视为无前值（不参与 ΔOI），
+    避免 NaN 进入差值后在取整处崩溃（2026-12-16 SOXX 事故）。"""
     out: Dict[str, float] = {}
     for r in _iter_prev_rows(prev):
         if not hasattr(r, "get"):
@@ -89,11 +99,26 @@ def _prev_oi_map(prev) -> Dict[str, float]:
         sym = r.get("contractSymbol") or r.get("contract_symbol")
         if not sym:
             continue
-        try:
-            out[str(sym)] = float(r.get("openInterest") or r.get("open_interest") or 0)
-        except (TypeError, ValueError):
+        raw = r.get("openInterest")
+        if raw is None or (isinstance(raw, float) and math.isnan(raw)):
+            raw = r.get("open_interest")
+        val = _num(raw)
+        if val is None:
             continue
+        out[str(sym)] = val
     return out
+
+
+def _prev_symbols(prev) -> set:
+    """基线里出现过的全部合约符号（含 OI 为 NaN 的行）：用于区分"新上架"与"基线缺失"。"""
+    syms = set()
+    for r in _iter_prev_rows(prev):
+        if not hasattr(r, "get"):
+            continue
+        sym = r.get("contractSymbol") or r.get("contract_symbol")
+        if sym:
+            syms.add(str(sym))
+    return syms
 
 
 def _exp_max_pain(crs: List[Dict[str, Any]]) -> Optional[float]:
@@ -194,6 +219,7 @@ def build_forward_structure(
 
     today = as_of_date or datetime.date.today()
     prev_oi = _prev_oi_map(prev)
+    prev_syms = _prev_symbols(prev)
 
     rows = _contract_rows(contracts)
     by_exp: Dict[str, List[Dict[str, Any]]] = {}
@@ -213,24 +239,29 @@ def build_forward_structure(
         if not calls and not puts:
             continue
 
-        call_oi = sum(c["oi"] for c in calls)
-        put_oi = sum(c["oi"] for c in puts)
+        # 缺失 OI（None，多来自 yfinance 的 NaN）不参与求和，也不冒充为 0。
+        call_oi = sum(c["oi"] for c in calls if c["oi"] is not None)
+        put_oi = sum(c["oi"] for c in puts if c["oi"] is not None)
         call_vol = sum(c["volume"] for c in calls)
         put_vol = sum(c["volume"] for c in puts)
-        has_prev = any(c["symbol"] in prev_oi for c in crs)
+        has_prev = any(c["symbol"] in prev_syms for c in crs)
 
-        # 同合约口径：ΔOI 只统计"上次也存在的合约"（matched 现 − matched 前），
-        # 同一结算日内新上架行权价的全部 OI 单独记 call_new_oi / put_new_oi，不混入 ΔOI。
-        matched_calls = [c for c in calls if c["symbol"] in prev_oi]
-        matched_puts = [c for c in puts if c["symbol"] in prev_oi]
+        # 同合约口径：ΔOI 只统计"上次也存在的合约"且两侧 OI 都是有效数值；
+        # 任一侧是 NaN/缺失 → 视为无前值、跳过差值（不冒充 0）。
+        matched_calls = [c for c in calls if c["symbol"] in prev_oi and c["oi"] is not None]
+        matched_puts = [c for c in puts if c["symbol"] in prev_oi and c["oi"] is not None]
         call_oi_prev = sum(prev_oi[c["symbol"]] for c in matched_calls)
         put_oi_prev = sum(prev_oi[c["symbol"]] for c in matched_puts)
         call_oi_matched = sum(c["oi"] for c in matched_calls)
         put_oi_matched = sum(c["oi"] for c in matched_puts)
         call_d = (call_oi_matched - call_oi_prev) if has_prev else None
         put_d = (put_oi_matched - put_oi_prev) if has_prev else None
-        call_new_oi = sum(c["oi"] for c in calls if c["symbol"] not in prev_oi) if has_prev else 0.0
-        put_new_oi = sum(c["oi"] for c in puts if c["symbol"] not in prev_oi) if has_prev else 0.0
+        call_new_oi = (sum(c["oi"] for c in calls
+                           if c["symbol"] not in prev_syms and c["oi"] is not None)
+                       if has_prev else 0.0)
+        put_new_oi = (sum(c["oi"] for c in puts
+                          if c["symbol"] not in prev_syms and c["oi"] is not None)
+                      if has_prev else 0.0)
 
         # ATM：行权价离现价最近
         atm_strike = None
@@ -252,8 +283,8 @@ def build_forward_structure(
         # Top ΔOI（单一行权价明细，按 |ΔOI| 降序）
         top: List[Dict[str, Any]] = []
         for c in crs:
-            if c["symbol"] not in prev_oi:
-                continue  # 无前值/新上架 → 不参与变化计算
+            if c["oi"] is None or c["symbol"] not in prev_oi:
+                continue  # 无前值/新上架/当前或基线 OI 缺失 → 不参与变化计算
             d = c["oi"] - prev_oi[c["symbol"]]
             if abs(d) < 1:
                 continue
@@ -305,7 +336,7 @@ def build_forward_structure(
             roll_min = float((cfg.get("highlight") or {}).get("roll_candidate_min_abs", 1000))
             by_type: Dict[str, List[Dict[str, Any]]] = {"call": [], "put": []}
             for c in crs:
-                if c["symbol"] not in prev_oi:
+                if c["oi"] is None or c["symbol"] not in prev_oi:
                     continue
                 d = c["oi"] - prev_oi[c["symbol"]]
                 if abs(d) < roll_min:
@@ -341,7 +372,7 @@ def build_forward_structure(
         if has_prev:
             total = 0.0
             for c in crs:
-                if c["symbol"] in prev_oi and c["delta"] is not None:
+                if c["oi"] is not None and c["symbol"] in prev_oi and c["delta"] is not None:
                     total += (c["oi"] - prev_oi[c["symbol"]]) * c["delta"] * 100.0
             delta_exposure = round(total, 0)
 
@@ -356,7 +387,7 @@ def build_forward_structure(
         significant: List[Dict[str, Any]] = []
         r1_hi = float((act_t.get("r1_pct") or {}).get("high", 20))
         if activity == "HIGH":
-            conc = sorted(crs, key=lambda c: -c["oi"])[:3]
+            conc = sorted(crs, key=lambda c: -(c["oi"] if c["oi"] is not None else 0))[:3]
             conc_symbols = {c["symbol"] for c in conc}
             for t in top:
                 if (
@@ -387,6 +418,7 @@ def build_forward_structure(
             "put_new_oi": round(put_new_oi, 0),
             "call_volume": round(call_vol, 0),
             "put_volume": round(put_vol, 0),
+            "missing_oi_contracts": sum(1 for c in crs if c["oi"] is None),
             "has_prev": has_prev,
             "new_listing": not has_prev,
             "atm_strike": atm_strike,
