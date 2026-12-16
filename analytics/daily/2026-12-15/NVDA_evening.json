@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-15T16:40:47-05:00",
+  "created_at": "2026-12-15T21:00:46-05:00",
   "session": "evening",
   "source": "cboe",
   "ticker": "NVDA",
@@ -17,17 +17,17 @@
   "location": {
     "price_location": "below_flip",
     "flip_levels": [
-      124.6273
+      125.3667
     ],
     "flip_status": "PRIMARY",
     "flip_candidates": [
-      124.6273
+      125.3667
     ],
-    "flip_primary": 124.6273,
+    "flip_primary": 125.3667,
     "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
     "spot_vs_primary_flip": {
-      "distance_pct": -4.34,
+      "distance_pct": -4.9,
       "side": "BELOW"
     },
     "call_wall": null,
@@ -73,8 +73,8 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": -139585967.56,
-      "abs_gex": 139585967.56,
+      "net_gex": -176652490.03,
+      "abs_gex": 176652490.03,
       "n_used": 1395,
       "n_skipped": 1579,
       "spot_zone": "NEGATIVE"
@@ -95,8 +95,8 @@
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 41460916.0,
-      "net_charm": 887936121.0,
+      "net_vanna": 35397826.0,
+      "net_charm": 696859931.0,
       "n_used": 1395,
       "min_dte": 1,
       "vanna_gate": true,
@@ -167,7 +167,7 @@
     "term_structure_momentum": -0.6655,
     "pc_ratio": 0.795,
     "pc_oi_ratio": 0.6134273118162521,
-    "oi_flow": null,
+    "oi_flow": "call_building",
     "price_momentum": -0.0382,
     "volume_ratio": null,
     "atm_iv": 0.727,
@@ -182,7 +182,7 @@
     "price_break": false
   },
   "price_extreme": "NEW_LOW",
-  "protection_divergence": null,
+  "protection_divergence": true,
   "forward": {
     "schema_version": "forward_v1",
     "expirations": [
@@ -191,10 +191,10 @@
         "dte": 1,
         "call_oi": 146984.0,
         "put_oi": 90164.0,
-        "call_oi_prev": 54054.0,
-        "put_oi_prev": 37331.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 87234.0,
+        "put_oi_prev": 48680.0,
+        "call_delta_oi": 59750.0,
+        "put_delta_oi": 41484.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 630113.0,
@@ -206,11 +206,65 @@
         "atm_put_price": 1.74,
         "atm_iv": 0.727,
         "expmove_pct": 3.1,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "HIGH",
+        "delta_exposure": -1472314.0,
+        "top_delta_oi": [
+          {
+            "strike": 130.0,
+            "type": "call",
+            "delta_oi": 7061,
+            "last_price": 0.07,
+            "notional": 49427.00000000001,
+            "relevance": "OK",
+            "distance_pct": 9.0,
+            "volume": 34486.0,
+            "magnitude": "HIGH",
+            "r1": 20.47,
+            "contract_symbol": "NVDA261216C00130000"
+          },
+          {
+            "strike": 135.0,
+            "type": "call",
+            "delta_oi": 6818,
+            "last_price": 0.05,
+            "notional": 34090.0,
+            "relevance": "LOW",
+            "distance_pct": 13.2,
+            "volume": 13512.0,
+            "magnitude": "HIGH",
+            "r1": 50.46,
+            "contract_symbol": "NVDA261216C00135000"
+          },
+          {
+            "strike": 132.0,
+            "type": "call",
+            "delta_oi": 4410,
+            "last_price": 0.04,
+            "notional": 17640.0,
+            "relevance": "LOW",
+            "distance_pct": 10.7,
+            "volume": 4736.0,
+            "magnitude": "HIGH",
+            "r1": 93.12,
+            "contract_symbol": "NVDA261216C00132000"
+          }
+        ],
         "roll_candidates": [],
-        "significant": [],
+        "significant": [
+          {
+            "strike": 130.0,
+            "type": "call",
+            "delta_oi": 7061,
+            "last_price": 0.07,
+            "notional": 49427.00000000001,
+            "relevance": "OK",
+            "distance_pct": 9.0,
+            "volume": 34486.0,
+            "magnitude": "HIGH",
+            "r1": 20.47,
+            "contract_symbol": "NVDA261216C00130000"
+          }
+        ],
         "max_pain": 128.0,
         "call_wall": {
           "strike": 130.0,
@@ -222,18 +276,18 @@
           "oi": 9069.0,
           "class": "WEAK"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2026-12-18",
         "dte": 3,
         "call_oi": 2269986.0,
         "put_oi": 1533416.0,
-        "call_oi_prev": 2052155.0,
-        "put_oi_prev": 1498412.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 2185519.0,
+        "put_oi_prev": 1562462.0,
+        "call_delta_oi": 84467.0,
+        "put_delta_oi": -29046.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 415209.0,
@@ -245,10 +299,67 @@
         "atm_put_price": 0.0,
         "atm_iv": 0.7697,
         "expmove_pct": 0.0,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
-        "roll_candidates": [],
+        "activity": "HIGH",
+        "delta_exposure": 4903625.0,
+        "top_delta_oi": [
+          {
+            "strike": 140.0,
+            "type": "call",
+            "delta_oi": 11596,
+            "last_price": 0.11,
+            "notional": 127556.0,
+            "relevance": "OK",
+            "distance_pct": 17.4,
+            "volume": 22670.0,
+            "magnitude": "HIGH",
+            "r1": 51.15,
+            "contract_symbol": "NVDA261218C00140000"
+          },
+          {
+            "strike": 170.0,
+            "type": "put",
+            "delta_oi": -11208,
+            "last_price": 50.05,
+            "notional": -56096040.0,
+            "relevance": "OK",
+            "distance_pct": 42.6,
+            "volume": 478.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "NVDA261218P00170000"
+          },
+          {
+            "strike": 141.0,
+            "type": "call",
+            "delta_oi": 8889,
+            "last_price": 0.1,
+            "notional": 88890.00000000001,
+            "relevance": "OK",
+            "distance_pct": 18.3,
+            "volume": 2381.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "NVDA261218C00141000"
+          }
+        ],
+        "roll_candidates": [
+          {
+            "type": "call",
+            "from_strike": 180.0,
+            "to_strike": 179.0,
+            "from_delta_oi": -1153,
+            "to_delta_oi": 1243,
+            "confidence": "MEDIUM"
+          },
+          {
+            "type": "put",
+            "from_strike": 125.0,
+            "to_strike": 120.0,
+            "from_delta_oi": -1206,
+            "to_delta_oi": 7749,
+            "confidence": "MEDIUM"
+          }
+        ],
         "significant": [],
         "max_pain": 139.0,
         "call_wall": {
@@ -266,18 +377,18 @@
           "oi": 83798.0,
           "class": "PRIMARY"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2026-12-21",
         "dte": 6,
         "call_oi": 38283.0,
         "put_oi": 16798.0,
-        "call_oi_prev": 17914.0,
-        "put_oi_prev": 7629.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 23400.0,
+        "put_oi_prev": 9622.0,
+        "call_delta_oi": 14883.0,
+        "put_delta_oi": 7176.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 50578.0,
@@ -289,9 +400,49 @@
         "atm_put_price": 3.83,
         "atm_iv": 0.651,
         "expmove_pct": 6.69,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "HIGH",
+        "delta_exposure": -214128.0,
+        "top_delta_oi": [
+          {
+            "strike": 125.0,
+            "type": "call",
+            "delta_oi": 2258,
+            "last_price": 1.73,
+            "notional": 390634.0,
+            "relevance": "OK",
+            "distance_pct": 4.8,
+            "volume": 3846.0,
+            "magnitude": "HIGH",
+            "r1": 58.71,
+            "contract_symbol": "NVDA261221C00125000"
+          },
+          {
+            "strike": 135.0,
+            "type": "call",
+            "delta_oi": 1940,
+            "last_price": 0.32,
+            "notional": 62080.00000000001,
+            "relevance": "OK",
+            "distance_pct": 13.2,
+            "volume": 2908.0,
+            "magnitude": "HIGH",
+            "r1": 66.71,
+            "contract_symbol": "NVDA261221C00135000"
+          },
+          {
+            "strike": 140.0,
+            "type": "call",
+            "delta_oi": 1900,
+            "last_price": 0.16,
+            "notional": 30400.0,
+            "relevance": "LOW",
+            "distance_pct": 17.4,
+            "volume": 2459.0,
+            "magnitude": "HIGH",
+            "r1": 77.27,
+            "contract_symbol": "NVDA261221C00140000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 127.0,
@@ -310,18 +461,18 @@
           "oi": 2971.0,
           "class": "PRIMARY"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2026-12-23",
         "dte": 8,
         "call_oi": 25582.0,
         "put_oi": 10632.0,
-        "call_oi_prev": 9680.0,
-        "put_oi_prev": 3218.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 15341.0,
+        "put_oi_prev": 7088.0,
+        "call_delta_oi": 10241.0,
+        "put_delta_oi": 3544.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 19348.0,
@@ -333,9 +484,49 @@
         "atm_put_price": 4.6,
         "atm_iv": 0.6848,
         "expmove_pct": 8.05,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "HIGH",
+        "delta_exposure": -113907.0,
+        "top_delta_oi": [
+          {
+            "strike": 140.0,
+            "type": "call",
+            "delta_oi": 3764,
+            "last_price": 0.35,
+            "notional": 131740.0,
+            "relevance": "OK",
+            "distance_pct": 17.4,
+            "volume": 1201.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "NVDA261223C00140000"
+          },
+          {
+            "strike": 145.0,
+            "type": "call",
+            "delta_oi": 1408,
+            "last_price": 0.17,
+            "notional": 23936.0,
+            "relevance": "LOW",
+            "distance_pct": 21.6,
+            "volume": 1063.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "NVDA261223C00145000"
+          },
+          {
+            "strike": 130.0,
+            "type": "call",
+            "delta_oi": 901,
+            "last_price": 1.27,
+            "notional": 114427.0,
+            "relevance": "OK",
+            "distance_pct": 9.0,
+            "volume": 1077.0,
+            "magnitude": "HIGH",
+            "r1": 83.66,
+            "contract_symbol": "NVDA261223C00130000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 128.0,
@@ -354,15 +545,15 @@
           "oi": 1817.0,
           "class": "WEAK"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       }
     ],
     "delta_policy": {
-      "policy": "gap",
-      "confidence": "NONE",
-      "gap_days": 2,
-      "note": "上次可用快照为 2026-12-11，中间缺 1 个交易日；ΔOI 是 2 天累计值而非日环比，不出数"
+      "policy": "same_source",
+      "confidence": "HIGH",
+      "gap_days": 1,
+      "note": "同源、隔 1 个交易日"
     }
   },
   "context": {
@@ -373,7 +564,7 @@
     "vol_environment": {
       "vix": {
         "value": 25.399999618530273,
-        "timestamp": "2026-12-15T16:40:47-05:00",
+        "timestamp": "2026-12-15T21:00:46-05:00",
         "basis": "close",
         "prior_close": 24.610000610351562,
         "change_1d_pct": 3.21,
@@ -420,7 +611,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
@@ -428,15 +618,15 @@
   },
   "zero_dte": null,
   "data_source": "CBOE",
-  "data_doc_ts": "2026-12-15 21:40:43",
+  "data_doc_ts": "2026-12-16 01:04:50",
   "data_stale": false,
   "data_stale_reason": "",
   "delta_policy": {
-    "policy": "gap",
-    "gap_days": 2,
-    "confidence": "NONE",
-    "note": "上次可用快照为 2026-12-11，中间缺 1 个交易日；ΔOI 是 2 天累计值而非日环比，不出数"
+    "policy": "same_source",
+    "gap_days": 1,
+    "confidence": "HIGH",
+    "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-12-15",
-  "snapshot_hash": "c5a4f42ccb97f36b68c8ecaa1d19d0622cc6e7ae6a41a5e3af4f3d37d7b3c332"
+  "snapshot_hash": "c6d6d5ed5056b7cd7b21a757d3d83372a17333ed504621d6f0bd0fc145d68239"
 }

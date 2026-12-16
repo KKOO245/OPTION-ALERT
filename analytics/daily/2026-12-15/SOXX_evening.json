@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-15T16:40:47-05:00",
+  "created_at": "2026-12-15T21:00:46-05:00",
   "session": "evening",
   "source": "yfinance",
   "ticker": "SOXX",
@@ -68,19 +68,19 @@
     "gex": {
       "net_gex": NaN,
       "abs_gex": NaN,
-      "n_used": 1271,
-      "n_skipped": 241,
+      "n_used": 1276,
+      "n_skipped": 236,
       "spot_zone": "ZERO"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 1512,
       "iv_valid": {
-        "VALID": 636,
-        "LOW_LIQUIDITY": 635,
-        "INVALID": 241
+        "VALID": 642,
+        "LOW_LIQUIDITY": 634,
+        "INVALID": 236
       },
-      "strike_coverage_pct": 84.1,
+      "strike_coverage_pct": 84.4,
       "oi_coverage_pct": null,
       "valid_only_oi_coverage_pct": null,
       "band_oi_coverage_pct": null,
@@ -90,17 +90,17 @@
       "schema_version": "second_order_v1",
       "net_vanna": NaN,
       "net_charm": NaN,
-      "n_used": 1271,
-      "min_dte": 3,
+      "n_used": 1276,
+      "min_dte": 2,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.7438990454101562,
+      "atm_iv_near": 0.8591348889160157,
       "rv_5d": 0.6399,
       "rv_20d": 0.769,
-      "ratio_5d": 1.162,
-      "ratio_20d": 0.967
+      "ratio_5d": 1.343,
+      "ratio_20d": 1.117
     },
     "event_overlap": null,
     "confluence": {
@@ -121,21 +121,21 @@
     }
   },
   "momentum": {
-    "iv_momentum": 2.017,
-    "iv_momentum_1d": 8.205,
+    "iv_momentum": 2.698,
+    "iv_momentum_1d": 19.728,
     "iv_level": "HIGH",
-    "iv_rank": 94.2,
-    "skew_momentum": -8.934,
-    "skew": 0.7275634931392827,
-    "term_structure_momentum": -0.0785,
-    "pc_ratio": 2.951,
-    "pc_oi_ratio": 0.7262338244356058,
-    "oi_flow": null,
+    "iv_rank": 97.9,
+    "skew_momentum": -13.908,
+    "skew": -4.246505964379288,
+    "term_structure_momentum": -0.1735,
+    "pc_ratio": 2.948,
+    "pc_oi_ratio": 0.7262169755971001,
+    "oi_flow": "put_building",
     "price_momentum": -0.0145,
     "volume_ratio": null,
-    "atm_iv": 0.7438990454101562,
+    "atm_iv": 0.8591348889160157,
     "expected_move_pct": 6.211059485274912,
-    "term_ratio": 0.7900422054339564
+    "term_ratio": 0.6950142174738109
   },
   "confirmation": {
     "iv_surge": true,
@@ -155,7 +155,7 @@
     "vol_environment": {
       "vix": {
         "value": 25.399999618530273,
-        "timestamp": "2026-12-15T16:40:47-05:00",
+        "timestamp": "2026-12-15T21:00:46-05:00",
         "basis": "close",
         "prior_close": 24.610000610351562,
         "change_1d_pct": 3.21,
@@ -202,7 +202,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
     "location.flip_levels": "NO_CROSS",
@@ -214,13 +213,13 @@
   "data_source": "YAHOO",
   "data_doc_ts": "2026-12-15 01:05:05",
   "data_stale": true,
-  "data_stale_reason": "CBOE 期权链文档落后行情 21 小时（文档 2026-12-15 01:05）",
+  "data_stale_reason": "CBOE 期权链文档落后行情 24 小时（文档 2026-12-15 01:05）",
   "delta_policy": {
-    "policy": "gap",
-    "gap_days": 2,
-    "confidence": "NONE",
-    "note": "上次可用快照为 2026-12-11，中间缺 1 个交易日；ΔOI 是 2 天累计值而非日环比，不出数"
+    "policy": "cross_source",
+    "gap_days": 1,
+    "confidence": "LOW",
+    "note": "跨源衔接（CBOE → YFINANCE，隔 1 个交易日）：口径同源但含少量合约噪声，仅作参考"
   },
   "data_as_of": "2026-12-15",
-  "snapshot_hash": "d7182e245ec2af1abe4e61cbc06dbc1215402eba7753f4f563d65c130cf90719"
+  "snapshot_hash": "a0f27a42a870a574490c1c42e0fc1042249d68b3ee48006fc3429741cf2effe7"
 }
