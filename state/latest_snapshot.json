@@ -1,33 +1,33 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-16T16:40:43-05:00",
-  "session": "evening",
+  "created_at": "2026-12-17T09:08:41-05:00",
+  "session": "morning",
   "source": "cboe",
   "ticker": "PLTR",
-  "spot": 182.9600067138672,
+  "spot": 186.42,
   "regime": {
     "version": "regimes_v1",
     "trend": "UP",
     "gamma": "POSITIVE",
     "iv_level": "NORMAL",
-    "age": 2,
+    "age": 1,
     "transition": null
   },
   "location": {
     "price_location": "above_flip",
     "flip_levels": [
-      167.3351
+      171.0445
     ],
     "flip_status": "PRIMARY",
     "flip_candidates": [
-      167.3351
+      171.0445
     ],
-    "flip_primary": 167.3351,
+    "flip_primary": 171.0445,
     "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
     "spot_vs_primary_flip": {
-      "distance_pct": 9.34,
+      "distance_pct": 8.99,
       "side": "ABOVE"
     },
     "call_wall": 200.0,
@@ -35,8 +35,8 @@
     "walls_v1": {
       "call": {
         "strike": 200.0,
-        "oi": 52282.0,
-        "distance_pct": 9.31,
+        "oi": 53270.0,
+        "distance_pct": 7.28,
         "dominance": 1.32,
         "strength": "HIGH",
         "classification": "WEAK"
@@ -44,8 +44,8 @@
       "put": {
         "strike": 50.0,
         "oi": 54793.0,
-        "distance_pct": -72.67,
-        "dominance": 1.68,
+        "distance_pct": -73.18,
+        "dominance": 1.63,
         "strength": "HIGH",
         "classification": "REMOTE"
       }
@@ -56,94 +56,66 @@
       {
         "strike": 190.0,
         "type": "call",
-        "oi": 39688
+        "oi": 40353
       },
       {
         "strike": 180.0,
         "type": "call",
-        "oi": 30647
+        "oi": 31518
       },
       {
         "strike": 185.0,
         "type": "call",
-        "oi": 29071
+        "oi": 29478
       }
     ]
   },
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": 74520709.9,
-      "abs_gex": 74520709.9,
-      "n_used": 578,
-      "n_skipped": 150,
+      "net_gex": 95082975.89,
+      "abs_gex": 95082975.89,
+      "n_used": 576,
+      "n_skipped": 178,
       "spot_zone": "POSITIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
-      "total_contracts": 728,
+      "total_contracts": 754,
       "iv_valid": {
-        "VALID": 439,
-        "LOW_LIQUIDITY": 139,
-        "INVALID": 150
+        "VALID": 372,
+        "LOW_LIQUIDITY": 204,
+        "INVALID": 178
       },
-      "strike_coverage_pct": 79.4,
-      "oi_coverage_pct": 95.4,
-      "valid_only_oi_coverage_pct": 70.8,
-      "band_oi_coverage_pct": 99.4,
-      "effective_gex_coverage_pct": 99.4
+      "strike_coverage_pct": 76.4,
+      "oi_coverage_pct": 93.2,
+      "valid_only_oi_coverage_pct": 56.4,
+      "band_oi_coverage_pct": 99.5,
+      "effective_gex_coverage_pct": 99.1
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 9906808.0,
-      "net_charm": 206294134.0,
-      "n_used": 578,
-      "min_dte": 2,
-      "vanna_gate": false,
+      "net_vanna": 9647677.0,
+      "net_charm": 416025377.0,
+      "n_used": 576,
+      "min_dte": 1,
+      "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.70865,
+      "atm_iv_near": 0.76675,
       "rv_5d": 0.3268,
       "rv_20d": 0.4131,
-      "ratio_5d": 2.168,
-      "ratio_20d": 1.715
+      "ratio_5d": 2.346,
+      "ratio_20d": 1.856
     },
-    "event_overlap": [
-      {
-        "expiration": "2026-12-18",
-        "dte": 2,
-        "covers_event": true,
-        "events": [
-          "新屋开工",
-          "建筑许可 Prel"
-        ]
-      },
-      {
-        "expiration": "2026-12-24",
-        "dte": 8,
-        "covers_event": false,
-        "events": []
-      },
-      {
-        "expiration": "2026-12-31",
-        "dte": 15,
-        "covers_event": false,
-        "events": []
-      },
-      {
-        "expiration": "2027-01-08",
-        "dte": 23,
-        "covers_event": false,
-        "events": []
-      }
-    ],
+    "event_overlap": null,
     "confluence": {
       "families_in_band": 1,
       "levels": [
         {
           "type": "oi",
-          "price": 180.0
+          "price": 190.0
         },
         {
           "type": "oi",
@@ -153,32 +125,32 @@
     },
     "event_flag": {
       "flags": [
-        "MACRO"
+        "CLEAN"
       ],
       "window_days": 5,
       "note": "未来5个自然日内宏观【高】事件/财报(白名单) → IV/RV 不直接可比"
     }
   },
   "momentum": {
-    "iv_momentum": 0.408,
-    "iv_momentum_1d": 0.35,
+    "iv_momentum": 0.69,
+    "iv_momentum_1d": 3.91,
     "iv_level": "NORMAL",
-    "iv_rank": 77.7,
-    "skew_momentum": -1.063,
-    "skew": 7.826491955129522,
-    "term_structure_momentum": -0.0229,
+    "iv_rank": 84.4,
+    "skew_momentum": 3.348,
+    "skew": 9.973528049575997,
+    "term_structure_momentum": -0.0339,
     "pc_ratio": 0.707,
-    "pc_oi_ratio": 0.9288273463938651,
-    "oi_flow": "call_building",
-    "price_momentum": 0.0227,
+    "pc_oi_ratio": 0.9312358122779313,
+    "oi_flow": "put_building",
+    "price_momentum": 0.0475,
     "volume_ratio": null,
-    "atm_iv": 0.70865,
-    "expected_move_pct": 4.22223421322956,
-    "term_ratio": 0.7530515769420729
+    "atm_iv": 0.76675,
+    "expected_move_pct": 3.706683832206845,
+    "term_ratio": 0.6875122269318552
   },
   "confirmation": {
     "iv_surge": true,
-    "skew_surge": false,
+    "skew_surge": true,
     "volume_surge": null,
     "put_buy_flow": null,
     "price_break": false
@@ -190,13 +162,13 @@
     "expirations": [
       {
         "expiration": "2026-12-18",
-        "dte": 2,
-        "call_oi": 322090.0,
-        "put_oi": 299166.0,
-        "call_oi_prev": 318551.0,
-        "put_oi_prev": 297590.0,
-        "call_delta_oi": 3539.0,
-        "put_delta_oi": 1576.0,
+        "dte": 1,
+        "call_oi": 324224.0,
+        "put_oi": 301929.0,
+        "call_oi_prev": 322090.0,
+        "put_oi_prev": 299166.0,
+        "call_delta_oi": 2134.0,
+        "put_delta_oi": 2763.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 55712.0,
@@ -204,84 +176,75 @@
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 182.5,
-        "atm_call_price": 4.05,
-        "atm_put_price": 3.6,
-        "atm_iv": 0.7087,
-        "expmove_pct": 4.18,
+        "atm_strike": 187.5,
+        "atm_call_price": 1.94,
+        "atm_put_price": 6.15,
+        "atm_iv": 0.7668,
+        "expmove_pct": 4.34,
         "activity": "MEDIUM",
-        "delta_exposure": -74660.0,
+        "delta_exposure": -48402.0,
         "top_delta_oi": [
           {
-            "strike": 175.0,
-            "type": "call",
-            "delta_oi": -1776,
-            "last_price": 9.3,
-            "notional": -1651680.0000000002,
+            "strike": 170.0,
+            "type": "put",
+            "delta_oi": 2129,
+            "last_price": 0.53,
+            "notional": 112837.00000000001,
             "relevance": "OK",
-            "distance_pct": -4.4,
-            "volume": 808.0,
+            "distance_pct": -8.8,
+            "volume": 8160.0,
             "magnitude": "HIGH",
-            "r1": null,
-            "contract_symbol": "PLTR261218C00175000"
+            "r1": 26.09,
+            "contract_symbol": "PLTR261218P00170000"
           },
           {
-            "strike": 190.0,
+            "strike": 197.5,
             "type": "call",
-            "delta_oi": 1549,
-            "last_price": 1.22,
-            "notional": 188978.0,
+            "delta_oi": 1183,
+            "last_price": 0.26,
+            "notional": 30758.0,
             "relevance": "OK",
-            "distance_pct": 3.8,
-            "volume": 7140.0,
+            "distance_pct": 5.9,
+            "volume": 2890.0,
             "magnitude": "HIGH",
-            "r1": 21.69,
-            "contract_symbol": "PLTR261218C00190000"
+            "r1": 40.93,
+            "contract_symbol": "PLTR261218C00197500"
           },
           {
-            "strike": 185.0,
+            "strike": 192.5,
             "type": "call",
-            "delta_oi": 1461,
-            "last_price": 2.86,
-            "notional": 417846.0,
+            "delta_oi": 879,
+            "last_price": 0.75,
+            "notional": 65925.0,
             "relevance": "OK",
-            "distance_pct": 1.1,
-            "volume": 7882.0,
+            "distance_pct": 3.3,
+            "volume": 3297.0,
             "magnitude": "HIGH",
-            "r1": 18.54,
-            "contract_symbol": "PLTR261218C00185000"
+            "r1": 26.66,
+            "contract_symbol": "PLTR261218C00192500"
           }
         ],
-        "roll_candidates": [
-          {
-            "type": "call",
-            "from_strike": 180.0,
-            "to_strike": 185.0,
-            "from_delta_oi": -1263,
-            "to_delta_oi": 1461,
-            "confidence": "MEDIUM"
-          }
-        ],
+        "roll_candidates": [],
         "significant": [],
         "max_pain": 145.0,
         "call_wall": {
           "strike": 190.0,
-          "oi": 18778.0,
+          "oi": 18736.0,
           "class": "WEAK",
           "fallback_from_remote": {
             "strike": 35.0,
-            "oi": 23237.0,
-            "distance_pct": -80.87
+            "oi": 23231.0,
+            "distance_pct": -81.23
           }
         },
         "put_wall": {
           "strike": 170.0,
-          "oi": 7943.0,
+          "oi": 10072.0,
           "class": "WEAK",
           "fallback_from_remote": {
             "strike": 140.0,
-            "oi": 21894.0,
-            "distance_pct": -23.48
+            "oi": 21792.0,
+            "distance_pct": -24.9
           }
         },
         "delta_available": true,
@@ -289,13 +252,13 @@
       },
       {
         "expiration": "2026-12-24",
-        "dte": 8,
-        "call_oi": 32387.0,
-        "put_oi": 17390.0,
-        "call_oi_prev": 28489.0,
-        "put_oi_prev": 16524.0,
-        "call_delta_oi": 3898.0,
-        "put_delta_oi": 866.0,
+        "dte": 7,
+        "call_oi": 35396.0,
+        "put_oi": 21057.0,
+        "call_oi_prev": 32387.0,
+        "put_oi_prev": 17390.0,
+        "call_delta_oi": 3009.0,
+        "put_delta_oi": 3667.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 8785.0,
@@ -303,84 +266,84 @@
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 182.5,
-        "atm_call_price": 6.81,
-        "atm_put_price": 5.7,
-        "atm_iv": 0.5757,
-        "expmove_pct": 6.84,
+        "atm_strike": 187.5,
+        "atm_call_price": 4.2,
+        "atm_put_price": 8.32,
+        "atm_iv": 0.5508,
+        "expmove_pct": 6.72,
         "activity": "HIGH",
-        "delta_exposure": 78121.0,
+        "delta_exposure": 62799.0,
         "top_delta_oi": [
+          {
+            "strike": 170.0,
+            "type": "put",
+            "delta_oi": 983,
+            "last_price": 1.86,
+            "notional": 182838.0,
+            "relevance": "OK",
+            "distance_pct": -8.8,
+            "volume": 2488.0,
+            "magnitude": "HIGH",
+            "r1": 39.51,
+            "contract_symbol": "PLTR261224P00170000"
+          },
+          {
+            "strike": 160.0,
+            "type": "put",
+            "delta_oi": 888,
+            "last_price": 0.62,
+            "notional": 55055.99999999999,
+            "relevance": "OK",
+            "distance_pct": -14.2,
+            "volume": 1764.0,
+            "magnitude": "HIGH",
+            "r1": 50.34,
+            "contract_symbol": "PLTR261224P00160000"
+          },
           {
             "strike": 190.0,
             "type": "call",
-            "delta_oi": 1740,
+            "delta_oi": 549,
             "last_price": 3.25,
-            "notional": 565500.0,
+            "notional": 178425.0,
             "relevance": "OK",
-            "distance_pct": 3.8,
+            "distance_pct": 1.9,
             "volume": 1720.0,
             "magnitude": "HIGH",
-            "r1": null,
+            "r1": 31.92,
             "contract_symbol": "PLTR261224C00190000"
-          },
-          {
-            "strike": 195.0,
-            "type": "call",
-            "delta_oi": 725,
-            "last_price": 1.9,
-            "notional": 137750.0,
-            "relevance": "OK",
-            "distance_pct": 6.6,
-            "volume": 563.0,
-            "magnitude": "HIGH",
-            "r1": null,
-            "contract_symbol": "PLTR261224C00195000"
-          },
-          {
-            "strike": 200.0,
-            "type": "call",
-            "delta_oi": 533,
-            "last_price": 0.97,
-            "notional": 51701.0,
-            "relevance": "OK",
-            "distance_pct": 9.3,
-            "volume": 852.0,
-            "magnitude": "HIGH",
-            "r1": 62.56,
-            "contract_symbol": "PLTR261224C00200000"
           }
         ],
         "roll_candidates": [],
         "significant": [
           {
-            "strike": 200.0,
+            "strike": 190.0,
             "type": "call",
-            "delta_oi": 533,
-            "last_price": 0.97,
-            "notional": 51701.0,
+            "delta_oi": 549,
+            "last_price": 3.25,
+            "notional": 178425.0,
             "relevance": "OK",
-            "distance_pct": 9.3,
-            "volume": 852.0,
+            "distance_pct": 1.9,
+            "volume": 1720.0,
             "magnitude": "HIGH",
-            "r1": 62.56,
-            "contract_symbol": "PLTR261224C00200000"
+            "r1": 31.92,
+            "contract_symbol": "PLTR261224C00190000"
           }
         ],
-        "max_pain": 172.5,
+        "max_pain": 175.0,
         "call_wall": {
           "strike": 190.0,
-          "oi": 6391.0,
+          "oi": 6940.0,
           "class": "WEAK"
         },
         "put_wall": {
           "strike": 170.0,
-          "oi": 1426.0,
+          "oi": 2409.0,
           "class": "WEAK",
           "fallback_from_remote": {
             "strike": 95.0,
             "oi": 2650.0,
-            "distance_pct": -48.08
+            "distance_pct": -49.04
           }
         },
         "delta_available": true,
@@ -388,106 +351,79 @@
       },
       {
         "expiration": "2026-12-31",
-        "dte": 15,
-        "call_oi": 17907.0,
-        "put_oi": 11608.0,
-        "call_oi_prev": 17016.0,
-        "put_oi_prev": 11320.0,
-        "call_delta_oi": 891.0,
-        "put_delta_oi": 288.0,
-        "call_new_oi": 0,
-        "put_new_oi": 0,
+        "dte": 14,
+        "call_oi": 19057.0,
+        "put_oi": 12513.0,
+        "call_oi_prev": 17907.0,
+        "put_oi_prev": 11608.0,
+        "call_delta_oi": 1150.0,
+        "put_delta_oi": 905.0,
+        "call_new_oi": 0.0,
+        "put_new_oi": 0.0,
         "call_volume": 3374.0,
         "put_volume": 3722.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 182.5,
-        "atm_call_price": 8.62,
-        "atm_put_price": 7.45,
-        "atm_iv": 0.5375,
-        "expmove_pct": 8.78,
+        "atm_strike": 187.5,
+        "atm_call_price": 6.05,
+        "atm_put_price": 12.15,
+        "atm_iv": 0.5294,
+        "expmove_pct": 9.76,
         "activity": "HIGH",
-        "delta_exposure": 15491.0,
+        "delta_exposure": 22478.0,
         "top_delta_oi": [
           {
-            "strike": 190.0,
-            "type": "call",
-            "delta_oi": 206,
-            "last_price": 5.1,
-            "notional": 105059.99999999999,
+            "strike": 162.5,
+            "type": "put",
+            "delta_oi": 320,
+            "last_price": 1.83,
+            "notional": 58560.0,
             "relevance": "OK",
-            "distance_pct": 3.8,
-            "volume": 324.0,
+            "distance_pct": -12.8,
+            "volume": 770.0,
             "magnitude": "HIGH",
-            "r1": 63.58,
-            "contract_symbol": "PLTR261231C00190000"
+            "r1": 41.56,
+            "contract_symbol": "PLTR261231P00162500"
           },
           {
             "strike": 210.0,
             "type": "call",
-            "delta_oi": 148,
+            "delta_oi": 286,
             "last_price": 0.77,
-            "notional": 11396.0,
+            "notional": 22022.0,
             "relevance": "LOW",
-            "distance_pct": 14.8,
+            "distance_pct": 12.6,
             "volume": 413.0,
             "magnitude": "HIGH",
-            "r1": 35.84,
+            "r1": 69.25,
             "contract_symbol": "PLTR261231C00210000"
           },
           {
-            "strike": 200.0,
-            "type": "call",
-            "delta_oi": 124,
-            "last_price": 2.14,
-            "notional": 26536.0,
-            "relevance": "OK",
-            "distance_pct": 9.3,
-            "volume": 459.0,
+            "strike": 150.0,
+            "type": "put",
+            "delta_oi": 160,
+            "last_price": 0.68,
+            "notional": 10880.000000000002,
+            "relevance": "LOW",
+            "distance_pct": -19.5,
+            "volume": 237.0,
             "magnitude": "HIGH",
-            "r1": 27.02,
-            "contract_symbol": "PLTR261231C00200000"
+            "r1": 67.51,
+            "contract_symbol": "PLTR261231P00150000"
           }
         ],
         "roll_candidates": [],
-        "significant": [
-          {
-            "strike": 190.0,
-            "type": "call",
-            "delta_oi": 206,
-            "last_price": 5.1,
-            "notional": 105059.99999999999,
-            "relevance": "OK",
-            "distance_pct": 3.8,
-            "volume": 324.0,
-            "magnitude": "HIGH",
-            "r1": 63.58,
-            "contract_symbol": "PLTR261231C00190000"
-          },
-          {
-            "strike": 200.0,
-            "type": "call",
-            "delta_oi": 124,
-            "last_price": 2.14,
-            "notional": 26536.0,
-            "relevance": "OK",
-            "distance_pct": 9.3,
-            "volume": 459.0,
-            "magnitude": "HIGH",
-            "r1": 27.02,
-            "contract_symbol": "PLTR261231C00200000"
-          }
-        ],
+        "significant": [],
         "max_pain": 175.0,
         "call_wall": {
           "strike": 200.0,
-          "oi": 2603.0,
+          "oi": 2732.0,
           "class": "WEAK"
         },
         "put_wall": {
           "strike": 170.0,
-          "oi": 1422.0,
+          "oi": 1426.0,
           "class": "WEAK"
         },
         "delta_available": true,
@@ -495,13 +431,13 @@
       },
       {
         "expiration": "2027-01-08",
-        "dte": 23,
-        "call_oi": 10626.0,
-        "put_oi": 4161.0,
-        "call_oi_prev": 10140.0,
-        "put_oi_prev": 3947.0,
-        "call_delta_oi": 486.0,
-        "put_delta_oi": 214.0,
+        "dte": 22,
+        "call_oi": 11384.0,
+        "put_oi": 4453.0,
+        "call_oi_prev": 10626.0,
+        "put_oi_prev": 4161.0,
+        "call_delta_oi": 758.0,
+        "put_delta_oi": 292.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 1758.0,
@@ -512,81 +448,67 @@
         "atm_strike": 185.0,
         "atm_call_price": 9.0,
         "atm_put_price": 10.3,
-        "atm_iv": 0.5331,
-        "expmove_pct": 10.55,
+        "atm_iv": 0.5295,
+        "expmove_pct": 10.35,
         "activity": "HIGH",
-        "delta_exposure": 10459.0,
+        "delta_exposure": 8994.0,
         "top_delta_oi": [
           {
             "strike": 210.0,
             "type": "call",
-            "delta_oi": 104,
+            "delta_oi": 258,
             "last_price": 1.65,
-            "notional": 17160.0,
+            "notional": 42570.0,
             "relevance": "LOW",
-            "distance_pct": 14.8,
+            "distance_pct": 12.6,
             "volume": 477.0,
             "magnitude": "HIGH",
-            "r1": 21.8,
+            "r1": 54.09,
             "contract_symbol": "PLTR270108C00210000"
           },
           {
-            "strike": 200.0,
+            "strike": 205.0,
             "type": "call",
-            "delta_oi": 84,
-            "last_price": 3.64,
-            "notional": 30576.0,
+            "delta_oi": 224,
+            "last_price": 2.42,
+            "notional": 54207.99999999999,
             "relevance": "OK",
-            "distance_pct": 9.3,
-            "volume": 116.0,
+            "distance_pct": 10.0,
+            "volume": 324.0,
             "magnitude": "HIGH",
-            "r1": 72.41,
-            "contract_symbol": "PLTR270108C00200000"
+            "r1": 69.14,
+            "contract_symbol": "PLTR270108C00205000"
           },
           {
-            "strike": 140.0,
-            "type": "put",
-            "delta_oi": 68,
-            "last_price": 0.58,
-            "notional": 3944.0,
+            "strike": 215.0,
+            "type": "call",
+            "delta_oi": 115,
+            "last_price": 1.1,
+            "notional": 12650.000000000002,
             "relevance": "LOW",
-            "distance_pct": -23.5,
-            "volume": 43.0,
-            "magnitude": "MEDIUM",
-            "r1": null,
-            "contract_symbol": "PLTR270108P00140000"
+            "distance_pct": 15.3,
+            "volume": 123.0,
+            "magnitude": "HIGH",
+            "r1": 93.5,
+            "contract_symbol": "PLTR270108C00215000"
           }
         ],
         "roll_candidates": [],
-        "significant": [
-          {
-            "strike": 200.0,
-            "type": "call",
-            "delta_oi": 84,
-            "last_price": 3.64,
-            "notional": 30576.0,
-            "relevance": "OK",
-            "distance_pct": 9.3,
-            "volume": 116.0,
-            "magnitude": "HIGH",
-            "r1": 72.41,
-            "contract_symbol": "PLTR270108C00200000"
-          }
-        ],
+        "significant": [],
         "max_pain": 175.0,
         "call_wall": {
           "strike": 180.0,
-          "oi": 2523.0,
+          "oi": 2491.0,
           "class": "PRIMARY"
         },
         "put_wall": {
           "strike": 180.0,
-          "oi": 363.0,
+          "oi": 414.0,
           "class": "WEAK",
           "fallback_from_remote": {
             "strike": 150.0,
-            "oi": 450.0,
-            "distance_pct": -18.01
+            "oi": 462.0,
+            "distance_pct": -19.54
           }
         },
         "delta_available": true,
@@ -604,15 +526,15 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 23.770000457763672,
+    "vix": 22.25,
     "vol_environment": {
       "vix": {
-        "value": 23.770000457763672,
-        "timestamp": "2026-12-16T16:40:43-05:00",
-        "basis": "close",
-        "prior_close": 25.399999618530273,
-        "change_1d_pct": -6.42,
-        "change_5d_pct": 14.66
+        "value": 22.25,
+        "timestamp": "2026-12-17T09:08:41-05:00",
+        "basis": "intraday",
+        "prior_close": 23.770000457763672,
+        "change_1d_pct": -6.39,
+        "change_5d_pct": -15.17
       },
       "regime": {
         "label": "ELEVATED",
@@ -620,10 +542,10 @@
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 23.770000457763672,
-          "vix_1d_pct": -6.42,
-          "vix_5d_pct": 14.66,
-          "vix_percentile_20d": 45.0,
+          "vix_level": 22.25,
+          "vix_1d_pct": -6.39,
+          "vix_5d_pct": -15.17,
+          "vix_percentile_20d": 35.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
@@ -640,9 +562,9 @@
         "display": false
       }
     },
-    "day_high": 184.039306640625,
-    "day_low": 177.2301025390625,
-    "day_open": 179.5850067138672,
+    "day_high": 184.0399932861328,
+    "day_low": 177.22999572753906,
+    "day_open": 179.80999755859375,
     "max_pain": 145.0,
     "max_pain_monthly": 135.0,
     "notes": null
@@ -661,7 +583,7 @@
   },
   "zero_dte": null,
   "data_source": "CBOE",
-  "data_doc_ts": "2026-12-16 21:40:36",
+  "data_doc_ts": "2026-12-17 14:08:16",
   "data_stale": false,
   "data_stale_reason": "",
   "delta_policy": {
@@ -670,6 +592,6 @@
     "confidence": "HIGH",
     "note": "同源、隔 1 个交易日"
   },
-  "data_as_of": "2026-12-16",
-  "snapshot_hash": "878f4ede1643bfde38eea9932cbc62112d409f6a70c6acc95a8d0dde817157ed"
+  "data_as_of": "2026-12-17",
+  "snapshot_hash": "45cf2ae70e4d579a5209ce33e078d1fe82df503f7d103936375b31bf671f3e26"
 }
