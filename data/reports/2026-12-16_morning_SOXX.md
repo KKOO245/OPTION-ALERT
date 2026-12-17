@@ -2,7 +2,7 @@
 
 📊 市场环境
 
-SPY $697.07 ｜ QQQ $638.94
+SPY $697.18 ｜ QQQ $nan
 VIX 24.38 ↓4.0%（5D +17.6%） ｜ Vol Regime: ELEVATED
 CNN 恐惧贪婪 22.6（extreme fear）
 全市场 P/C OI（OCC 结算 08-28，2023-06 以来）: Equity 0.75（分位 12%） ｜ Index 0.94（分位 11%）
