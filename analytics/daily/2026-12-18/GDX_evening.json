@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-18T16:41:00-05:00",
+  "created_at": "2026-12-18T21:00:48-05:00",
   "session": "evening",
   "source": "cboe",
   "ticker": "GDX",
@@ -10,106 +10,114 @@
     "version": "regimes_v1",
     "trend": "UP",
     "gamma": "NEGATIVE",
-    "iv_level": "HIGH",
+    "iv_level": "LOW",
     "age": 1,
     "transition": "SWITCH"
   },
   "location": {
     "price_location": "below_flip",
     "flip_levels": [
-      79.1605
+      77.9629
     ],
-    "flip_status": "CONDITIONAL",
+    "flip_status": "PRIMARY",
     "flip_candidates": [
-      79.1605
+      77.9629
     ],
-    "flip_primary": null,
-    "flip_reason": "full_chain_reprice_gate_not_met",
+    "flip_primary": 77.9629,
+    "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
-    "spot_vs_primary_flip": null,
+    "spot_vs_primary_flip": {
+      "distance_pct": -1.15,
+      "side": "BELOW"
+    },
     "call_wall": null,
-    "put_wall": 75.0,
+    "put_wall": 74.0,
     "walls_v1": {
       "call": {
-        "strike": 100.0,
-        "oi": 86596.0,
-        "distance_pct": 29.75,
-        "dominance": 1.05,
+        "strike": 90.0,
+        "oi": 53630.0,
+        "distance_pct": 16.78,
+        "dominance": 1.2,
         "strength": "HIGH",
         "classification": "REMOTE"
       },
       "put": {
-        "strike": 75.0,
-        "oi": 100348.0,
-        "distance_pct": -2.69,
-        "dominance": 1.67,
+        "strike": 74.0,
+        "oi": 55251.0,
+        "distance_pct": -3.98,
+        "dominance": 1.28,
         "strength": "HIGH",
-        "classification": "PRIMARY"
+        "classification": "WEAK"
       }
     },
     "call_wall_class": "REMOTE",
-    "put_wall_class": "PRIMARY",
+    "put_wall_class": "WEAK",
     "concentration": [
-      {
-        "strike": 75.0,
-        "type": "put",
-        "oi": 100348
-      },
       {
         "strike": 74.0,
         "type": "put",
-        "oi": 60042
+        "oi": 55251
       },
       {
         "strike": 80.0,
         "type": "put",
-        "oi": 57960
+        "oi": 43207
+      },
+      {
+        "strike": 75.0,
+        "type": "put",
+        "oi": 39002
       }
     ]
   },
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": -28180500.11,
-      "abs_gex": 28180500.11,
-      "n_used": 743,
-      "n_skipped": 573,
+      "net_gex": -9916532.4,
+      "abs_gex": 9916532.4,
+      "n_used": 695,
+      "n_skipped": 357,
       "spot_zone": "NEGATIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
-      "total_contracts": 1316,
+      "total_contracts": 1052,
       "iv_valid": {
-        "VALID": 518,
-        "LOW_LIQUIDITY": 225,
-        "INVALID": 573
+        "VALID": 505,
+        "LOW_LIQUIDITY": 190,
+        "INVALID": 357
       },
-      "strike_coverage_pct": 56.5,
-      "oi_coverage_pct": 74.3,
-      "valid_only_oi_coverage_pct": 39.8,
-      "band_oi_coverage_pct": 93.2,
-      "effective_gex_coverage_pct": 73.6
+      "strike_coverage_pct": 66.1,
+      "oi_coverage_pct": 97.9,
+      "valid_only_oi_coverage_pct": 71.7,
+      "band_oi_coverage_pct": 99.7,
+      "effective_gex_coverage_pct": 98.4
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 15988985.0,
-      "net_charm": 895026724.0,
-      "n_used": 743,
-      "min_dte": 1,
+      "net_vanna": 14206377.0,
+      "net_charm": 77394367.0,
+      "n_used": 695,
+      "min_dte": 2,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.619,
+      "atm_iv_near": 0.20729999999999998,
       "rv_5d": 0.2596,
       "rv_20d": 0.4393,
-      "ratio_5d": 2.385,
-      "ratio_20d": 1.409
+      "ratio_5d": 0.799,
+      "ratio_20d": 0.472
     },
     "event_overlap": null,
     "confluence": {
-      "families_in_band": 0,
-      "levels": []
+      "families_in_band": 1,
+      "levels": [
+        {
+          "type": "gamma_flip",
+          "price": 77.96
+        }
+      ]
     },
     "event_flag": {
       "flags": [
@@ -120,25 +128,25 @@
     }
   },
   "momentum": {
-    "iv_momentum": 1.679,
-    "iv_momentum_1d": 13.455,
-    "iv_level": "HIGH",
-    "iv_rank": 94.0,
-    "skew_momentum": 3.386,
-    "skew": 10.331852364748883,
-    "term_structure_momentum": -0.1925,
-    "pc_ratio": 0.923,
-    "pc_oi_ratio": 0.8468046751006854,
+    "iv_momentum": -1.791,
+    "iv_momentum_1d": -27.715,
+    "iv_level": "LOW",
+    "iv_rank": 0.3,
+    "skew_momentum": -1.186,
+    "skew": 5.760123401140548,
+    "term_structure_momentum": 1.1614,
+    "pc_ratio": 0.856,
+    "pc_oi_ratio": 0.46226003490401396,
     "oi_flow": "call_building",
     "price_momentum": 0.0257,
     "volume_ratio": null,
-    "atm_iv": 0.619,
-    "expected_move_pct": 0.3697936955086555,
-    "term_ratio": 0.6817447495961229
+    "atm_iv": 0.20729999999999998,
+    "expected_move_pct": 2.01764630356477,
+    "term_ratio": 2.035697057404728
   },
   "confirmation": {
-    "iv_surge": true,
-    "skew_surge": true,
+    "iv_surge": false,
+    "skew_surge": false,
     "volume_surge": null,
     "put_buy_flow": null,
     "price_break": false
@@ -494,7 +502,7 @@
     "vol_environment": {
       "vix": {
         "value": 17.389999389648438,
-        "timestamp": "2026-12-18T16:41:00-05:00",
+        "timestamp": "2026-12-18T21:00:48-05:00",
         "basis": "close",
         "prior_close": 20.3799991607666,
         "change_1d_pct": -14.67,
@@ -529,7 +537,7 @@
     "day_high": 77.63999938964844,
     "day_low": 74.94000244140625,
     "day_open": 75.23999786376953,
-    "max_pain": 78.5,
+    "max_pain": 80.0,
     "max_pain_monthly": 85.0,
     "notes": null
   },
@@ -547,7 +555,7 @@
   },
   "zero_dte": null,
   "data_source": "CBOE",
-  "data_doc_ts": "2026-12-18 21:40:44",
+  "data_doc_ts": "2026-12-19 01:04:51",
   "data_stale": false,
   "data_stale_reason": "",
   "delta_policy": {
@@ -557,5 +565,5 @@
     "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-12-18",
-  "snapshot_hash": "b7a0ac4f229058a8256f19ea8b63c569a6a98eed16d618dc8dfcc794e14f68f2"
+  "snapshot_hash": "740bdc83f61918fe286c671a281862f78ea3b70314e3c8ca2cc812ddbe76fb0a"
 }
