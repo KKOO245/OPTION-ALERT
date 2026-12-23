@@ -1,11 +1,11 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-23T09:09:00-05:00",
+  "created_at": "2026-12-23T10:21:04-05:00",
   "session": "morning",
   "source": "cboe",
   "ticker": "NBIS",
-  "spot": 92.3912,
+  "spot": 93.03,
   "regime": {
     "version": "regimes_v1",
     "trend": "DOWN",
@@ -17,17 +17,17 @@
   "location": {
     "price_location": "below_flip",
     "flip_levels": [
-      94.5523
+      93.3721
     ],
     "flip_status": "PRIMARY",
     "flip_candidates": [
-      94.5523
+      93.3721
     ],
-    "flip_primary": 94.5523,
+    "flip_primary": 93.3721,
     "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
     "spot_vs_primary_flip": {
-      "distance_pct": -2.29,
+      "distance_pct": -0.37,
       "side": "BELOW"
     },
     "call_wall": null,
@@ -36,7 +36,7 @@
       "call": {
         "strike": 200.0,
         "oi": 21795.0,
-        "distance_pct": 116.47,
+        "distance_pct": 114.98,
         "dominance": 1.04,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -44,7 +44,7 @@
       "put": {
         "strike": 10.0,
         "oi": 33543.0,
-        "distance_pct": -89.18,
+        "distance_pct": -89.25,
         "dominance": 1.69,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -73,46 +73,51 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": -3647419.63,
-      "abs_gex": 3647419.63,
-      "n_used": 610,
-      "n_skipped": 186,
+      "net_gex": -580101.24,
+      "abs_gex": 580101.24,
+      "n_used": 602,
+      "n_skipped": 194,
       "spot_zone": "NEGATIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 796,
       "iv_valid": {
-        "VALID": 492,
-        "LOW_LIQUIDITY": 118,
-        "INVALID": 186
+        "VALID": 471,
+        "LOW_LIQUIDITY": 131,
+        "INVALID": 194
       },
-      "strike_coverage_pct": 76.6,
-      "oi_coverage_pct": 97.1,
-      "valid_only_oi_coverage_pct": 66.1,
-      "band_oi_coverage_pct": 99.6,
-      "effective_gex_coverage_pct": 99.6
+      "strike_coverage_pct": 75.6,
+      "oi_coverage_pct": 96.1,
+      "valid_only_oi_coverage_pct": 61.8,
+      "band_oi_coverage_pct": 99.0,
+      "effective_gex_coverage_pct": 98.9
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 3121343.0,
-      "net_charm": 62534373.0,
-      "n_used": 610,
+      "net_vanna": 3652331.0,
+      "net_charm": 107940015.0,
+      "n_used": 602,
       "min_dte": 1,
-      "vanna_gate": false,
+      "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.9621,
+      "atm_iv_near": 0.94155,
       "rv_5d": 0.7313,
       "rv_20d": 1.1879,
-      "ratio_5d": 1.316,
-      "ratio_20d": 0.81
+      "ratio_5d": 1.288,
+      "ratio_20d": 0.793
     },
     "event_overlap": null,
     "confluence": {
-      "families_in_band": 0,
-      "levels": []
+      "families_in_band": 1,
+      "levels": [
+        {
+          "type": "gamma_flip",
+          "price": 93.37
+        }
+      ]
     },
     "event_flag": {
       "flags": [
@@ -123,25 +128,25 @@
     }
   },
   "momentum": {
-    "iv_momentum": -0.537,
-    "iv_momentum_1d": -0.665,
+    "iv_momentum": -0.604,
+    "iv_momentum_1d": -2.72,
     "iv_level": "NORMAL",
-    "iv_rank": 34.1,
-    "skew_momentum": 0.309,
-    "skew": 0.6414076327433627,
-    "term_structure_momentum": 0.0174,
-    "pc_ratio": 0.767,
+    "iv_rank": 30.5,
+    "skew_momentum": -4.727,
+    "skew": -4.3949209486165985,
+    "term_structure_momentum": 0.0012,
+    "pc_ratio": 0.369,
     "pc_oi_ratio": 0.6291095821715844,
     "oi_flow": "call_building",
-    "price_momentum": -0.0702,
+    "price_momentum": -0.0638,
     "volume_ratio": null,
-    "atm_iv": 0.9621,
-    "expected_move_pct": 5.498359151087982,
-    "term_ratio": 0.961906246751897
+    "atm_iv": 0.94155,
+    "expected_move_pct": 4.219069117488982,
+    "term_ratio": 0.945727789283628
   },
   "confirmation": {
     "iv_surge": false,
-    "skew_surge": true,
+    "skew_surge": false,
     "volume_surge": null,
     "put_buy_flow": null,
     "price_break": true
@@ -162,75 +167,61 @@
         "put_delta_oi": 2682.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 24451.0,
-        "put_volume": 18748.0,
+        "call_volume": 4632.0,
+        "put_volume": 1709.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 92.0,
-        "atm_call_price": 3.05,
-        "atm_put_price": 2.04,
-        "atm_iv": 0.9621,
-        "expmove_pct": 5.51,
+        "atm_strike": 93.0,
+        "atm_call_price": 2.0,
+        "atm_put_price": 1.77,
+        "atm_iv": 0.9415,
+        "expmove_pct": 4.05,
         "activity": "HIGH",
-        "delta_exposure": 160946.0,
+        "delta_exposure": 172980.0,
         "top_delta_oi": [
           {
             "strike": 100.0,
             "type": "put",
             "delta_oi": -1529,
-            "last_price": 7.4,
-            "notional": -1131460.0,
+            "last_price": 6.5,
+            "notional": -993850.0,
             "relevance": "OK",
-            "distance_pct": 8.2,
-            "volume": 2464.0,
+            "distance_pct": 7.5,
+            "volume": 27.0,
             "magnitude": "HIGH",
-            "r1": 62.05,
+            "r1": null,
             "contract_symbol": "NBIS261224P00100000"
           },
           {
             "strike": 100.0,
             "type": "call",
             "delta_oi": 1407,
-            "last_price": 0.58,
-            "notional": 81606.0,
+            "last_price": 0.24,
+            "notional": 33768.0,
             "relevance": "OK",
-            "distance_pct": 8.2,
-            "volume": 6047.0,
+            "distance_pct": 7.5,
+            "volume": 779.0,
             "magnitude": "HIGH",
-            "r1": 23.27,
+            "r1": null,
             "contract_symbol": "NBIS261224C00100000"
           },
           {
             "strike": 92.0,
             "type": "put",
             "delta_oi": 983,
-            "last_price": 2.04,
-            "notional": 200532.0,
+            "last_price": 1.33,
+            "notional": 130739.00000000001,
             "relevance": "OK",
-            "distance_pct": -0.4,
-            "volume": 3211.0,
+            "distance_pct": -1.1,
+            "volume": 58.0,
             "magnitude": "HIGH",
-            "r1": 30.61,
+            "r1": null,
             "contract_symbol": "NBIS261224P00092000"
           }
         ],
         "roll_candidates": [],
-        "significant": [
-          {
-            "strike": 100.0,
-            "type": "put",
-            "delta_oi": -1529,
-            "last_price": 7.4,
-            "notional": -1131460.0,
-            "relevance": "OK",
-            "distance_pct": 8.2,
-            "volume": 2464.0,
-            "magnitude": "HIGH",
-            "r1": 62.05,
-            "contract_symbol": "NBIS261224P00100000"
-          }
-        ],
+        "significant": [],
         "max_pain": 100.0,
         "call_wall": {
           "strike": 100.0,
@@ -239,7 +230,7 @@
           "fallback_from_remote": {
             "strike": 110.0,
             "oi": 5692.0,
-            "distance_pct": 19.06
+            "distance_pct": 18.24
           }
         },
         "put_wall": {
@@ -261,88 +252,61 @@
         "put_delta_oi": 2275.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 15649.0,
-        "put_volume": 9683.0,
+        "call_volume": 2413.0,
+        "put_volume": 681.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 92.0,
-        "atm_call_price": 5.6,
-        "atm_put_price": 4.4,
-        "atm_iv": 0.8666,
-        "expmove_pct": 10.82,
+        "atm_strike": 93.0,
+        "atm_call_price": 5.03,
+        "atm_put_price": 4.15,
+        "atm_iv": 0.8072,
+        "expmove_pct": 9.87,
         "activity": "HIGH",
-        "delta_exposure": 200261.0,
+        "delta_exposure": 193544.0,
         "top_delta_oi": [
           {
             "strike": 105.0,
             "type": "call",
             "delta_oi": 3417,
-            "last_price": 1.4,
-            "notional": 478379.99999999994,
+            "last_price": 1.15,
+            "notional": 392955.0,
             "relevance": "OK",
-            "distance_pct": 13.6,
-            "volume": 4798.0,
+            "distance_pct": 12.9,
+            "volume": 1153.0,
             "magnitude": "HIGH",
-            "r1": 71.22,
+            "r1": null,
             "contract_symbol": "NBIS261231C00105000"
           },
           {
             "strike": 95.0,
             "type": "call",
             "delta_oi": 1389,
-            "last_price": 4.0,
-            "notional": 555600.0,
+            "last_price": 3.8,
+            "notional": 527820.0,
             "relevance": "OK",
-            "distance_pct": 2.8,
-            "volume": 1943.0,
+            "distance_pct": 2.1,
+            "volume": 268.0,
             "magnitude": "HIGH",
-            "r1": 71.49,
+            "r1": null,
             "contract_symbol": "NBIS261231C00095000"
           },
           {
             "strike": 100.0,
             "type": "call",
             "delta_oi": 767,
-            "last_price": 2.5,
-            "notional": 191750.0,
+            "last_price": 2.4,
+            "notional": 184080.0,
             "relevance": "OK",
-            "distance_pct": 8.2,
-            "volume": 2648.0,
-            "magnitude": "HIGH",
-            "r1": 28.97,
+            "distance_pct": 7.5,
+            "volume": 210.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
             "contract_symbol": "NBIS261231C00100000"
           }
         ],
         "roll_candidates": [],
-        "significant": [
-          {
-            "strike": 105.0,
-            "type": "call",
-            "delta_oi": 3417,
-            "last_price": 1.4,
-            "notional": 478379.99999999994,
-            "relevance": "OK",
-            "distance_pct": 13.6,
-            "volume": 4798.0,
-            "magnitude": "HIGH",
-            "r1": 71.22,
-            "contract_symbol": "NBIS261231C00105000"
-          },
-          {
-            "strike": 100.0,
-            "type": "call",
-            "delta_oi": 767,
-            "last_price": 2.5,
-            "notional": 191750.0,
-            "relevance": "OK",
-            "distance_pct": 8.2,
-            "volume": 2648.0,
-            "magnitude": "HIGH",
-            "r1": 28.97,
-            "contract_symbol": "NBIS261231C00100000"
-          }
-        ],
+        "significant": [],
         "max_pain": 95.0,
         "call_wall": {
           "strike": 100.0,
@@ -351,7 +315,7 @@
           "fallback_from_remote": {
             "strike": 105.0,
             "oi": 5817.0,
-            "distance_pct": 13.65
+            "distance_pct": 12.87
           }
         },
         "put_wall": {
@@ -361,7 +325,7 @@
           "fallback_from_remote": {
             "strike": 80.0,
             "oi": 5657.0,
-            "distance_pct": -13.41
+            "distance_pct": -14.01
           }
         },
         "delta_available": true,
@@ -378,30 +342,30 @@
         "put_delta_oi": 932.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 1968.0,
-        "put_volume": 3354.0,
+        "call_volume": 227.0,
+        "put_volume": 63.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 92.0,
-        "atm_call_price": 7.8,
-        "atm_put_price": 6.5,
-        "atm_iv": 0.9052,
+        "atm_strike": 93.0,
+        "atm_call_price": 7.4,
+        "atm_put_price": 7.0,
+        "atm_iv": 0.8696,
         "expmove_pct": 15.48,
-        "activity": "HIGH",
-        "delta_exposure": 369.0,
+        "activity": "MEDIUM",
+        "delta_exposure": 578.0,
         "top_delta_oi": [
           {
             "strike": 80.0,
             "type": "put",
             "delta_oi": 582,
-            "last_price": 2.29,
-            "notional": 133278.0,
+            "last_price": 1.85,
+            "notional": 107670.0,
             "relevance": "OK",
-            "distance_pct": -13.4,
-            "volume": 1926.0,
+            "distance_pct": -14.0,
+            "volume": 4.0,
             "magnitude": "HIGH",
-            "r1": 30.22,
+            "r1": null,
             "contract_symbol": "NBIS270108P00080000"
           },
           {
@@ -411,23 +375,23 @@
             "last_price": 0.66,
             "notional": 18348.0,
             "relevance": "LOW",
-            "distance_pct": 35.3,
-            "volume": 377.0,
-            "magnitude": "HIGH",
-            "r1": 73.74,
+            "distance_pct": 34.4,
+            "volume": 0.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
             "contract_symbol": "NBIS270108C00125000"
           },
           {
             "strike": 70.0,
             "type": "put",
             "delta_oi": 210,
-            "last_price": 0.76,
-            "notional": 15960.0,
+            "last_price": 0.64,
+            "notional": 13440.0,
             "relevance": "LOW",
-            "distance_pct": -24.2,
-            "volume": 252.0,
-            "magnitude": "HIGH",
-            "r1": 83.33,
+            "distance_pct": -24.8,
+            "volume": 30.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
             "contract_symbol": "NBIS270108P00070000"
           }
         ],
@@ -454,28 +418,28 @@
         "put_delta_oi": -1559.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 14649.0,
-        "put_volume": 10737.0,
+        "call_volume": 1819.0,
+        "put_volume": 409.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 92.0,
-        "atm_call_price": 9.2,
-        "atm_put_price": 8.12,
-        "atm_iv": 0.929,
-        "expmove_pct": 18.75,
+        "atm_strike": 93.0,
+        "atm_call_price": 8.91,
+        "atm_put_price": 8.65,
+        "atm_iv": 0.938,
+        "expmove_pct": 18.88,
         "activity": "MEDIUM",
-        "delta_exposure": 369027.0,
+        "delta_exposure": 368907.0,
         "top_delta_oi": [
           {
             "strike": 170.0,
             "type": "put",
             "delta_oi": -1197,
-            "last_price": 76.78,
-            "notional": -9190566.0,
+            "last_price": 77.5,
+            "notional": -9276750.0,
             "relevance": "OK",
-            "distance_pct": 84.0,
-            "volume": 1.0,
+            "distance_pct": 82.7,
+            "volume": 2.0,
             "magnitude": "HIGH",
             "r1": null,
             "contract_symbol": "NBIS270115P00170000"
@@ -487,8 +451,8 @@
             "last_price": 82.93,
             "notional": -7878350.0,
             "relevance": "OK",
-            "distance_pct": 89.4,
-            "volume": 5.0,
+            "distance_pct": 88.1,
+            "volume": 0.0,
             "magnitude": "HIGH",
             "r1": null,
             "contract_symbol": "NBIS270115P00175000"
@@ -497,13 +461,13 @@
             "strike": 200.0,
             "type": "call",
             "delta_oi": -635,
-            "last_price": 0.06,
-            "notional": -3810.0,
+            "last_price": 0.05,
+            "notional": -3175.0,
             "relevance": "LOW",
-            "distance_pct": 116.5,
-            "volume": 797.0,
-            "magnitude": "HIGH",
-            "r1": 79.67,
+            "distance_pct": 115.0,
+            "volume": 14.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
             "contract_symbol": "NBIS270115C00200000"
           }
         ],
@@ -517,7 +481,7 @@
           "fallback_from_remote": {
             "strike": 300.0,
             "oi": 20870.0,
-            "distance_pct": 224.71
+            "distance_pct": 222.48
           }
         },
         "put_wall": {
@@ -527,7 +491,7 @@
           "fallback_from_remote": {
             "strike": 10.0,
             "oi": 33543.0,
-            "distance_pct": -89.18
+            "distance_pct": -89.25
           }
         },
         "delta_available": true,
@@ -545,15 +509,15 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 17.270000457763672,
+    "vix": 16.75,
     "vol_environment": {
       "vix": {
-        "value": 17.270000457763672,
-        "timestamp": "2026-12-23T09:09:00-05:00",
+        "value": 16.75,
+        "timestamp": "2026-12-23T10:21:04-05:00",
         "basis": "intraday",
         "prior_close": 17.0,
-        "change_1d_pct": 1.59,
-        "change_5d_pct": -32.01
+        "change_1d_pct": -1.47,
+        "change_5d_pct": -34.06
       },
       "regime": {
         "label": "NORMAL",
@@ -561,10 +525,10 @@
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 17.270000457763672,
-          "vix_1d_pct": 1.59,
-          "vix_5d_pct": -32.01,
-          "vix_percentile_20d": 5.0,
+          "vix_level": 16.75,
+          "vix_1d_pct": -1.47,
+          "vix_5d_pct": -34.06,
+          "vix_percentile_20d": 0.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
@@ -581,9 +545,9 @@
         "display": false
       }
     },
-    "day_high": 96.73999786376953,
-    "day_low": 91.68000030517578,
-    "day_open": 95.62999725341797,
+    "day_high": 94.43000030517578,
+    "day_low": 90.71499633789062,
+    "day_open": 91.80000305175781,
     "max_pain": 100.0,
     "max_pain_monthly": 100.0,
     "notes": null
@@ -603,7 +567,7 @@
   },
   "zero_dte": null,
   "data_source": "CBOE",
-  "data_doc_ts": "2026-12-23 14:09:27",
+  "data_doc_ts": "2026-12-23 15:20:29",
   "data_stale": false,
   "data_stale_reason": "",
   "delta_policy": {
@@ -613,5 +577,5 @@
     "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-12-23",
-  "snapshot_hash": "318d4bb383ae351e58ce7fb5309ad1e52f3383edbc9635ec409e4dbcae8be23c"
+  "snapshot_hash": "8ed735e86b74fda41fa08cc17ce0e79f4cc16fb5d0e18788b911a9cb4f1902e9"
 }
