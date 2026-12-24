@@ -1,9 +1,9 @@
-# 期权晚报 2026-12-23（快照 16:40 ET）
+# 期权晚报 2026-12-23（快照 21:00 ET）
 
 📊 市场环境
 
 SPY $734.44 ｜ QQQ $677.26
-VIX 15.68 ↓7.8%（5D -38.3%） ｜ Vol Regime: NORMAL
+VIX 15.68 ↓9.6%（5D -34.0%） ｜ Vol Regime: NORMAL
 CNN 恐惧贪婪 48.7（neutral）
 全市场 P/C OI（OCC 结算 08-28，2023-06 以来）: Equity 0.75（分位 12%） ｜ Index 0.94（分位 11%）
 ⇒ 全市场个股期权存量 Put/Call = 0.75，Call 侧明显更重，815 个结算日中只高于 12% 的交易日，处于历史低位区间
@@ -11,7 +11,7 @@ CNN 恐惧贪婪 48.7（neutral）
 
 ⇒ VIX ↑ = SPX 期权隐含的近 30 日预期波动率上升；不判方向，不进入 Direction Edge。
 
-📌 数据源：CBOE（源文档 2026-12-23 21:40） ｜ ΔOI 口径：跨源衔接（LOW，仅作参考，不进 Activity）
+📌 数据源：CBOE（源文档 2026-12-24 01:04） ｜ ΔOI 口径：跨源衔接（LOW，仅作参考，不进 Activity）
 
 ## 📅 本周重要美国宏观日历（仅【高】，美东时间）
 - 周三 12-23 08:30　【高】Personal Spending MoM　预测 0.3 ｜ 实际 0.4 ｜ 前值 0.2　✅ 今日已公布
@@ -32,7 +32,7 @@ CNN 恐惧贪婪 48.7（neutral）
 ## USAR---CBOE
 
 📋 Thesis Scorecard（今开/晨间条件 vs 收盘实况，只打事实勾）
-USAR: 今开 5.98 → 收盘 5.82（-2.7%） ｜ 今日高 6.99 ｜ 低 5.70 ｜ 昨收 5.58 → 收盘 5.82（+4.3%）
+USAR: 今开 5.98 → 收盘 5.82（-2.7%） ｜ 今日高 6.99 ｜ 低 5.71 ｜ 昨收 5.58 → 收盘 5.82（+4.3%）
 Target 等待验证: 5D_rv_expansion >= 1.25（5D） — PENDING（评估日 ≈ 2026-12-30，窗口结束前不做对错判定）
 
 Options: P/C成交量 0.46 | OI比 0.28 | ATM IV 156.1% | Skew -1.3pp | Term 0.80 | ExpMove ±7.2%（近端） | Rank 87%
@@ -44,26 +44,26 @@ Options: P/C成交量 0.46 | OI比 0.28 | ATM IV 156.1% | Skew -1.3pp | Term 0.8
    ExpMove 期限化（expmove_v1）: 12-24（1D）±7.2% ｜ 12-31（8D）±16.5% ｜ 01-08（16D）±20.6% ｜ 01-15（23D）±24.2%
    ⇒ IV–VIX Spread: +140.4pp*（*近月 ATM IV − VIX；期限未对齐，仅作相对波动率 Proxy，不直接代表期权定价贵/便宜）
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
-Gamma Regime: POSITIVE（模型分类） | GEX(存量) 12,095,820 | GEX Change vs 上次快照 2,337,516 | Flip: NO_CROSS
+Gamma Regime: POSITIVE（模型分类） | GEX(存量) 12,134,847 | GEX Change vs 上次快照 2,376,543 | Flip: NO_CROSS
 🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 98%（带内） ｜ IV 有效性: VALID 167 / LOW 85 / INVALID 102
 结构观察区: NO_CROSS
-量化视角： 正 Gamma（1210万，无历史分位）｜正 Gamma 增强（+234万）——观察点，非方向信号
+量化视角： 正 Gamma（1213万，无历史分位）｜正 Gamma 增强（+238万）——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
 • 支撑/压力参考：下方 6（MaxPain，仅结算参考）。
 • 做市商（条件机制）：若 Scenario A + 负 Gamma 成立，跌破关键位下方可能对应顺周期卖出压力增加；实际做市商对冲流量不可观测。Scenario B → 方向相反。不进入方向决策。
 • 失效参考：跌破关键位结构参考失效（结构性参考，非预测）。
 🔺 Activity（事实层，方向 Unknown）
-12-24 5.5C — Vol 11,446 | 最新价 $0.25 | OI 882→4102 (ΔOI +3220张) | ΔOI/Volume 28.1% | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增3220张（+365.1% vs前日OI），连续性待观察（方向未知）
-01-15 5.0C — Vol 3,835 | 最新价 $0.94 | OI 2847→3761 (ΔOI +914张) | ΔOI/Volume 23.8% | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增914张（+32.1% vs前日OI），连续性待观察（方向未知）
-12-31 5.5C — Vol 6,326 | 最新价 $0.42 | OI 793→1104 (ΔOI +311张) | ΔOI/Volume 4.9% | Magnitude: MEDIUM | 完整度: HIGH
-   ⇒ 放量且净增311张（+39.2% vs前日OI），值得跟踪（方向未知）
-01-22 5.0C — Vol 160 | 最新价 $1.03 | OI 147→277 (ΔOI +130张) | ΔOI/Volume 81.2% | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增130张（+88.4% vs前日OI），连续性待观察（方向未知）
-01-08 5.5C — Vol 1,992 | 最新价 $0.60 | OI 323→440 (ΔOI +117张) | ΔOI/Volume 5.9% | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增117张（+36.2% vs前日OI），连续性待观察（方向未知）
-量化视角： 5 个事件合计 ΔOI ≈ 4,692 张（Put 0 / Call 4,692），跨 5 个期限——方向未知，观察连续性，观察点，非方向信号
+12-24 6.0C — Vol 8,861 | 最新价 $0.13 | OI 888→7086 (ΔOI +6198张) | ΔOI/Volume 70.0% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增6198张（+698.0% vs前日OI），连续性待观察（方向未知）
+01-15 9.0C — Vol 6,112 | 最新价 $0.17 | OI 3218→7430 (ΔOI +4212张) | ΔOI/Volume 68.9% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增4212张（+130.9% vs前日OI），连续性待观察（方向未知）
+01-15 6.5C — Vol 2,375 | 最新价 $0.47 | OI 0→3598 (ΔOI +3598张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: MEDIUM | 完整度: HIGH
+   ⇒ 放量且净增3598张（前日OI缺失），值得跟踪（方向未知）
+12-31 6.0C — Vol 3,709 | 最新价 $0.35 | OI 338→3650 (ΔOI +3312张) | ΔOI/Volume 89.3% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增3312张（+979.9% vs前日OI），连续性待观察（方向未知）
+01-15 6.0C — Vol 3,694 | 最新价 $0.60 | OI 2968→5976 (ΔOI +3008张) | ΔOI/Volume 81.4% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增3008张（+101.3% vs前日OI），连续性待观察（方向未知）
+量化视角： 5 个事件合计 ΔOI ≈ 20,328 张（Put 0 / Call 20,328），跨 3 个期限——方向未知，观察连续性，观察点，非方向信号
 📆 Forward Expiration Structure
 
 12-24  C +10.2k / P +3.3k ｜ Activity HIGH ｜ 1D（新行权价 C 2）
@@ -91,10 +91,10 @@ Top ΔOI: C 6 +2,751 ｜ C 5 +1,960 ｜ C 5 +919
 量化解读： 存量 Call 重｜ATM IV 109.7%｜历史 Rank 87%（近端代理）｜IV/RV 0.89×（近似）｜期限正常（远月高于近端）｜净 delta 敞口 正 392,472 股
 
 📆 01-15 Forward Structure
-存量OI: C 229.3k / P 113.9k，今日变化ΔOI: C +10.1k / P -1.9k（新行权价 C 5.2k / P 0.2k），平值价格ATM: C $0.60 / P $0.81 ｜ ATM IV 123.1%，净 delta 敞口 543k shares
+存量OI: C 229.3k / P 113.9k，今日变化ΔOI: C +10.1k / P -1.9k（新行权价 C 5.2k / P 0.2k），平值价格ATM: C $0.60 / P $0.81 ｜ ATM IV 123.1%，净 delta 敞口 545k shares
 Top ΔOI: C 9 +4,212 ｜ C 6 +3,008 ｜ C 7 +1,642
 仓位参考: Max Pain 9
-量化解读： 存量 Call 重｜ATM IV 123.1%｜历史 Rank 87%（近端代理）｜IV/RV 1.00×（近似）｜净 delta 敞口 正 542,576 股
+量化解读： 存量 Call 重｜ATM IV 123.1%｜历史 Rank 87%（近端代理）｜IV/RV 1.00×（近似）｜净 delta 敞口 正 544,676 股
 
 📅 事件差分（观察，非因果）: 12-24（1D）ATM IV 156.1% vs 12-31 124.8%（差 +31.2pp）——覆盖 Personal Spending MoM、PCE 物价 Price Index MoM、Personal Income MoM、GDP 增速 Rate QoQ Final、耐用品订单 Orders MoM
    符合'覆盖事件的期权溢价更高'（美联储 IFDP 1376 实证；单日截面，需连续多日确认）
