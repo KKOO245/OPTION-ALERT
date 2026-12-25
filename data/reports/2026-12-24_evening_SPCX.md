@@ -1,4 +1,4 @@
-# 期权晚报 2026-12-24（快照 16:40 ET）
+# 期权晚报 2026-12-24（快照 21:01 ET）
 
 📊 市场环境
 
@@ -11,7 +11,7 @@ CNN 恐惧贪婪 54.3（neutral）
 
 ⇒ VIX ↑ = SPX 期权隐含的近 30 日预期波动率上升；不判方向，不进入 Direction Edge。
 
-📌 数据源：CBOE（源文档 2026-12-24 21:40） ｜ ΔOI 口径：同源日环比（HIGH，可作观察依据）
+📌 数据源：CBOE（源文档 2026-12-25 01:04） ｜ ΔOI 口径：同源日环比（HIGH，可作观察依据）
 
 ## 📅 本周重要美国宏观日历（仅【高】，美东时间）
 - 本周剩余时间暂无【高】重要性美国数据公布
@@ -29,33 +29,36 @@ CNN 恐惧贪婪 54.3（neutral）
 SPCX: 今开 156.51 → 收盘 155.15（-0.9%） ｜ 今日高 157.20 ｜ 低 154.90 ｜ 昨收 154.91 → 收盘 155.15（+0.2%）
 Target 状态: 无待验证 Target（今日无 Setup 触发）
 
-Options: P/C成交量 0.36 | OI比 0.54 | ATM IV 36.7% | Skew -6.9pp | Term 1.21 | ExpMove ±1.7%（近端） | Rank 4%
-量化视角： IV 历史低位（Rank 4%，期权偏便宜）｜期限结构正常偏陡（Term 1.21）｜Put 保护异常便宜（Skew -6.9pp，Put IV < Call IV）｜存量 Call 偏重（OI比 0.54）——观察点，非方向信号
-   ⇒ Put/Call Volume: 0.36×（Call 成交量高于 Put）→ 方向 Unknown
-   ⇒ Put/Call OI: 0.54×（存量 Call 仓位高于 Put）→ 存量 Call-dominant
-   ⇒ 两者结构一致
-   ⇒ 当日成交 vs 存量仓位：当日成交偏 Call，存量Call-dominant
+Options: P/C成交量 0.52 | OI比 0.99 | ATM IV 20.1% | Skew -0.0pp | Term 2.20 | ExpMove ±1.7%（近端） | Rank 50%
+量化视角： IV 中性（Rank 50%）｜期限结构正常偏陡（Term 2.20）｜Put 保护异常便宜（Skew -0.0pp，Put IV < Call IV）｜当日成交与存量接近均衡——观察点，非方向信号
+   ⇒ Put/Call Volume: 0.52×（Call 成交量高于 Put）→ 方向 Unknown
+   ⇒ Put/Call OI: 0.99×（两侧接近均衡）
+   ⇒ 当日成交 vs 存量仓位：当日成交偏 Call，存量接近均衡
    ExpMove 期限化（expmove_v1）: 12-28（4D）±1.7% ｜ 12-30（6D）±2.9% ｜ 12-31（7D）±0.0% ｜ 01-04（11D）±3.8%
 🔧 结构（未验证研究层：Mechanism Scenario A/B——OI 开仓方向不可观测）
-Gamma Regime: POSITIVE（模型分类） | GEX(存量) 169,519,650 | GEX Change vs 上次快照 -49,004,870 | Flip: Primary Flip: 145.52（PRIMARY，全链重定价 + 覆盖达标）
-🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 86%（带内） ｜ IV 有效性: VALID 564 / LOW 239 / INVALID 1533
-结构观察区: Primary Flip 145.52（全链重定价，覆盖 86%）
-Call Wall 160（现价低于该位 3.0%）
+Gamma Regime: POSITIVE（模型分类） | GEX(存量) 109,614,636 | GEX Change vs 上次快照 -108,909,884 | Flip: Primary Flip: 147.04（PRIMARY，全链重定价 + 覆盖达标）
+🔎 测量完整性: GEX 符号契约 gex_sign_v1（Model A: Call+ / Put−）｜ Gamma 口径 全链重定价 ｜ Effective GEX 覆盖: 99%（带内） ｜ IV 有效性: VALID 555 / LOW 208 / INVALID 1255
+结构观察区: Primary Flip 147.04（全链重定价，覆盖 99%）
+Call Wall 160（弱结构｜现价低于该位 3.0%）
 最近结构参考: Call Wall 160（现价低于该位 3.0%）
-量化视角： 正 Gamma（1.70亿，无历史分位）｜正 Gamma 减弱（4900万）｜现价位于 Flip 上方 6.62%｜⚠️ 重点观察：正 Gamma 由正转负（结构切换）——观察点，非方向信号
+量化视角： 正 Gamma（1.10亿，无历史分位）｜正 Gamma 减弱（1.09亿）｜现价位于 Flip 上方 5.51%｜⚠️ 重点观察：正 Gamma 由正转负（结构切换）——观察点，非方向信号
 🧭 结构解读（全部依赖上方假设）
-• 支撑/压力参考：下方 150（MaxPain，仅结算参考）；上方 160（Call Wall）。
-• Gamma 区域：切换参考 146（全链重定价，覆盖 86%）。
+• 支撑/压力参考：下方 150（MaxPain，仅结算参考）；上方 160（Call Wall，弱结构）。
+• Gamma 区域：切换参考 147（全链重定价，覆盖 99%）。
 • 做市商（条件机制）：若 Scenario A + 负 Gamma 成立，跌破关键位下方可能对应顺周期卖出压力增加；实际做市商对冲流量不可观测。Scenario B → 方向相反。不进入方向决策。
 • 失效参考：跌破关键位结构参考失效（结构性参考，非预测）。
 🔺 Activity（事实层，方向 Unknown）
-12-28 140.0P — Vol 490 | 最新价 $0.04 | OI 462→10516 (ΔOI +10054张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增10054张（+2176.2% vs前日OI），连续性待观察（方向未知）
-12-28 145.0P — Vol 648 | 最新价 $0.10 | OI 434→10277 (ΔOI +9843张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增9843张（+2268.0% vs前日OI），连续性待观察（方向未知）
-01-08 160.0C — Vol 2,324 | 最新价 $2.80 | OI 4344→13621 (ΔOI +9277张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
-   ⇒ 大额净增9277张（+213.6% vs前日OI），连续性待观察（方向未知）
-量化视角： 3 个事件合计 ΔOI ≈ 29,174 张（Put 19,897 / Call 9,277），跨 2 个期限｜彩票/名义 1 档（价 ≤$0.05）｜Put 增仓为主（孤立/局部，暂不构成模式推断）——方向未知，观察连续性，观察点，非方向信号
+12-31 155.0P — Vol 3,299 | 最新价 $2.60 | OI 407→11417 (ΔOI +11010张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增11010张（+2705.2% vs前日OI），连续性待观察（方向未知）
+12-30 172.5C — Vol 54 | 最新价 $0.07 | OI 16→3192 (ΔOI +3176张) | ΔOI/Volume N/A（量数据不完整） | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增3176张（+19850.0% vs前日OI），连续性待观察（方向未知）
+12-28 157.5C — Vol 20,160 | 最新价 $0.49 | OI 967→3883 (ΔOI +2916张) | ΔOI/Volume 14.5% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增2916张（+301.6% vs前日OI），连续性待观察（方向未知）
+12-28 165.0C — Vol 4,351 | 最新价 $0.03 | OI 1283→4144 (ΔOI +2861张) | ΔOI/Volume 65.8% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增2861张（+223.0% vs前日OI），连续性待观察（方向未知）
+12-31 160.0C — Vol 12,838 | 最新价 $0.99 | OI 10488→13348 (ΔOI +2860张) | ΔOI/Volume 22.3% | Magnitude: HIGH | 完整度: HIGH
+   ⇒ 大额净增2860张（+27.3% vs前日OI），连续性待观察（方向未知）
+量化视角： 5 个事件合计 ΔOI ≈ 22,823 张（Put 11,010 / Call 11,813），跨 3 个期限｜近端保护（1 档，距现价 ≤5%，权利金合计约 $3M，买/卖方向不可观测）｜Put 增仓为主（孤立/局部，暂不构成模式推断）——方向未知，观察连续性，观察点，非方向信号
 📆 Forward Expiration Structure
 
 12-28  C +13.5k / P +5.4k ｜ Activity HIGH ｜ 4D
@@ -67,25 +70,25 @@ Call Wall 160（现价低于该位 3.0%）
 存量OI: C 32.9k / P 32.4k，今日变化ΔOI: C +13.5k / P +5.4k，平值价格ATM: C $1.38 / P $1.27 ｜ ATM IV 20.1%，净 delta 敞口 -81k shares
 Top ΔOI: C 157 +2,916 ｜ C 165 +2,861 ｜ C 160 +2,766
 仓位参考: Max Pain 150 ｜ Call Wall 160（+3.1%，弱）（OI 6.1k） ｜ Put Wall 140（-9.8%，弱）（OI 10.6k）
-量化解读： 存量两侧均衡｜ATM IV 20.1%｜历史 Rank 4%（近端代理）｜IV/RV 0.55×（近似）｜期限正常（远月高于近端）｜净 delta 敞口 负 80,826 股
+量化解读： 存量两侧均衡｜ATM IV 20.1%｜历史 Rank 50%（近端代理）｜IV/RV 0.55×（近似）｜期限正常（远月高于近端）｜净 delta 敞口 负 80,826 股
 
 📆 12-30 Forward Structure
 存量OI: C 13.0k / P 6.1k，今日变化ΔOI: C +6.2k / P +3.3k，平值价格ATM: C $2.36 / P $2.20 ｜ ATM IV 28.3%，净 delta 敞口 -76k shares
 Top ΔOI: C 165 +765 ｜ P 152 +612
 仓位参考: Max Pain 150 ｜ Call Wall 160（+3.1%，弱）（OI 2.0k） ｜ Put Wall 150（-3.3%，弱）（OI 0.8k）
-量化解读： 存量 Call 重｜ATM IV 28.3%｜历史 Rank 4%（近端代理）｜IV/RV 0.78×（近似）｜净 delta 敞口 负 76,323 股
+量化解读： 存量 Call 重｜ATM IV 28.3%｜历史 Rank 50%（近端代理）｜IV/RV 0.78×（近似）｜净 delta 敞口 负 76,323 股
 
 📆 12-31 Forward Structure
 存量OI: C 106.6k / P 110.3k，今日变化ΔOI: C +9.6k / P +22.4k，平值价格ATM: C $0.00 / P $0.00 ｜ ATM IV 61.7%，净 delta 敞口 -662k shares
 Top ΔOI: P 155 +11,010 ｜ C 160 +2,860
 仓位参考: Max Pain 145 ｜ Call Wall 150（-3.3%，弱）（OI 16.0k） ｜ Put Wall 155（-0.1%，弱）（OI 11.4k）
-量化解读： 存量两侧均衡｜ATM IV 61.7%｜历史 Rank 4%（近端代理）｜IV/RV 1.69×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 负 661,960 股
+量化解读： 存量两侧均衡｜ATM IV 61.7%｜历史 Rank 50%（近端代理）｜IV/RV 1.69×（近似）｜期限倒挂（近端 IV > 远月）｜净 delta 敞口 负 661,960 股
 
 📆 01-04 Forward Structure
 存量OI: C 4.8k / P 2.6k，今日变化ΔOI: C +2.0k / P +1.0k，平值价格ATM: C $3.30 / P $2.66 ｜ ATM IV 28.6%，净 delta 敞口 7k shares
 Top ΔOI: C 157 +555 ｜ C 170 +387 ｜ P 155 +376
 仓位参考: Max Pain 150 ｜ Call Wall 160（+3.1%）（OI 1.0k） ｜ Put Wall 150（-3.3%，弱）（OI 0.6k）
-量化解读： 存量 Call 重｜ATM IV 28.6%｜历史 Rank 4%（近端代理）｜IV/RV 0.78×（近似）｜净 delta 敞口 正 6,592 股
+量化解读： 存量 Call 重｜ATM IV 28.6%｜历史 Rank 50%（近端代理）｜IV/RV 0.78×（近似）｜净 delta 敞口 正 6,592 股
 
 数据质量: 行情 A ｜ 期权结构 A ｜ 流向 C ｜ 做市商机制 C —— Flow 相关层（Activity 连续性、做市商机制解读）置信度受限。
 Setup: 今日无 Setup 触发（机械检查全部 Setup）
