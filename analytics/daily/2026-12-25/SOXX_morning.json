@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-25T09:08:56-05:00",
+  "created_at": "2026-12-25T10:20:56-05:00",
   "session": "morning",
   "source": "yfinance",
   "ticker": "SOXX",
@@ -75,19 +75,19 @@
     "gex": {
       "net_gex": 28567619.12,
       "abs_gex": 28567619.12,
-      "n_used": 808,
-      "n_skipped": 151,
+      "n_used": 811,
+      "n_skipped": 148,
       "spot_zone": "POSITIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 959,
       "iv_valid": {
-        "VALID": 448,
+        "VALID": 451,
         "LOW_LIQUIDITY": 360,
-        "INVALID": 151
+        "INVALID": 148
       },
-      "strike_coverage_pct": 84.3,
+      "strike_coverage_pct": 84.6,
       "oi_coverage_pct": null,
       "valid_only_oi_coverage_pct": null,
       "band_oi_coverage_pct": 100.0,
@@ -97,7 +97,7 @@
       "schema_version": "second_order_v1",
       "net_vanna": 11728572.0,
       "net_charm": 53192693.0,
-      "n_used": 808,
+      "n_used": 811,
       "min_dte": 6,
       "vanna_gate": true,
       "charm_gate": false
@@ -145,7 +145,7 @@
     "term_structure_momentum": 0.8924,
     "pc_ratio": 1.479,
     "pc_oi_ratio": 0.8211297588989553,
-    "oi_flow": null,
+    "oi_flow": "put_building",
     "price_momentum": -0.0131,
     "volume_ratio": null,
     "atm_iv": 0.46570358520507815,
@@ -249,11 +249,11 @@
         "expiration": "2027-01-15",
         "dte": 21,
         "call_oi": 546266.0,
-        "put_oi": 376981.0,
+        "put_oi": 376989.0,
         "call_oi_prev": 546266.0,
         "put_oi_prev": 376981.0,
         "call_delta_oi": 0.0,
-        "put_delta_oi": 0.0,
+        "put_delta_oi": 8.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 9356.0,
@@ -267,8 +267,48 @@
         "atm_iv": 0.4578,
         "expmove_pct": 8.59,
         "activity": "LOW",
-        "delta_exposure": 0.0,
-        "top_delta_oi": [],
+        "delta_exposure": -800.0,
+        "top_delta_oi": [
+          {
+            "strike": 191.0,
+            "type": "put",
+            "delta_oi": 5,
+            "last_price": 1.9,
+            "notional": 950.0,
+            "relevance": "LOW",
+            "distance_pct": 35.2,
+            "volume": 1.0,
+            "magnitude": "LOW",
+            "r1": null,
+            "contract_symbol": "SOXX270115P00191000"
+          },
+          {
+            "strike": 750.0,
+            "type": "put",
+            "delta_oi": 2,
+            "last_price": 222.54,
+            "notional": 44508.0,
+            "relevance": "LOW",
+            "distance_pct": 431.0,
+            "volume": 4.0,
+            "magnitude": "MEDIUM",
+            "r1": 50.0,
+            "contract_symbol": "SOXX270115P00750000"
+          },
+          {
+            "strike": 775.0,
+            "type": "put",
+            "delta_oi": 1,
+            "last_price": 226.0,
+            "notional": 22600.0,
+            "relevance": "LOW",
+            "distance_pct": 448.7,
+            "volume": 0.0,
+            "magnitude": "LOW",
+            "r1": null,
+            "contract_symbol": "SOXX270115P00775000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 155.0,
@@ -347,7 +387,7 @@
     "vol_environment": {
       "vix": {
         "value": 14.819999694824219,
-        "timestamp": "2026-12-25T09:08:56-05:00",
+        "timestamp": "2026-12-25T10:20:56-05:00",
         "basis": "intraday",
         "prior_close": 14.819999694824219,
         "change_1d_pct": 0.0,
@@ -394,7 +434,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
@@ -412,5 +451,5 @@
     "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-12-24",
-  "snapshot_hash": "f6176f21d261767d7906e0e979e9e77d367d48ac5569e543c15f554b82f2d430"
+  "snapshot_hash": "bc1647a1aee18a138e97aefb0c7ca77b700de9153902a4eabb3656fe1522958b"
 }

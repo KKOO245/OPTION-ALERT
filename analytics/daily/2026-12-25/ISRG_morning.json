@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-25T09:08:56-05:00",
+  "created_at": "2026-12-25T10:20:56-05:00",
   "session": "morning",
   "source": "yfinance",
   "ticker": "ISRG",
@@ -17,13 +17,13 @@
   "location": {
     "price_location": "above_flip",
     "flip_levels": [
-      425.1973
+      425.1986
     ],
     "flip_status": "PRIMARY",
     "flip_candidates": [
-      425.1973
+      425.1986
     ],
-    "flip_primary": 425.1973,
+    "flip_primary": 425.1986,
     "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
     "spot_vs_primary_flip": {
@@ -73,21 +73,21 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": 1158648.14,
-      "abs_gex": 1158648.14,
-      "n_used": 341,
-      "n_skipped": 38,
+      "net_gex": 1158520.73,
+      "abs_gex": 1158520.73,
+      "n_used": 342,
+      "n_skipped": 37,
       "spot_zone": "POSITIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 379,
       "iv_valid": {
-        "VALID": 221,
+        "VALID": 222,
         "LOW_LIQUIDITY": 120,
-        "INVALID": 38
+        "INVALID": 37
       },
-      "strike_coverage_pct": 90.0,
+      "strike_coverage_pct": 90.2,
       "oi_coverage_pct": 100.0,
       "valid_only_oi_coverage_pct": 65.4,
       "band_oi_coverage_pct": 100.0,
@@ -95,9 +95,9 @@
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 770506.0,
-      "net_charm": 3331104.0,
-      "n_used": 341,
+      "net_vanna": 770485.0,
+      "net_charm": 3330876.0,
+      "n_used": 342,
       "min_dte": 6,
       "vanna_gate": true,
       "charm_gate": false
@@ -141,7 +141,7 @@
     "term_structure_momentum": 1.5177,
     "pc_ratio": 1.109,
     "pc_oi_ratio": 1.1422018348623852,
-    "oi_flow": null,
+    "oi_flow": "put_building",
     "price_momentum": 0.0046,
     "volume_ratio": null,
     "atm_iv": 0.2685009674072265,
@@ -249,11 +249,11 @@
         "expiration": "2027-01-15",
         "dte": 21,
         "call_oi": 15675.0,
-        "put_oi": 11537.0,
+        "put_oi": 11538.0,
         "call_oi_prev": 15675.0,
         "put_oi_prev": 11537.0,
         "call_delta_oi": 0.0,
-        "put_delta_oi": 0.0,
+        "put_delta_oi": 1.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 678.0,
@@ -267,8 +267,22 @@
         "atm_iv": 0.3846,
         "expmove_pct": 7.24,
         "activity": "LOW",
-        "delta_exposure": 0.0,
-        "top_delta_oi": [],
+        "delta_exposure": -66.0,
+        "top_delta_oi": [
+          {
+            "strike": 515.0,
+            "type": "put",
+            "delta_oi": 1,
+            "last_price": 107.0,
+            "notional": 10700.0,
+            "relevance": "LOW",
+            "distance_pct": 17.6,
+            "volume": 0.0,
+            "magnitude": "LOW",
+            "r1": null,
+            "contract_symbol": "ISRG270115P00515000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 430.0,
@@ -337,7 +351,7 @@
     "vol_environment": {
       "vix": {
         "value": 14.819999694824219,
-        "timestamp": "2026-12-25T09:08:56-05:00",
+        "timestamp": "2026-12-25T10:20:56-05:00",
         "basis": "intraday",
         "prior_close": 14.819999694824219,
         "change_1d_pct": 0.0,
@@ -384,7 +398,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
     "confirmation.put_buy_flow": "INSUFFICIENT_DATA"
@@ -401,5 +414,5 @@
     "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-11-23",
-  "snapshot_hash": "a5a5f0676ad26d736847dc80f426294591a9fa2bcfa26075d852fa94778e71e6"
+  "snapshot_hash": "887d87f8e07f9e2ddfe1966402e219e1670a71eb36a6d84bea0708933c65c91c"
 }

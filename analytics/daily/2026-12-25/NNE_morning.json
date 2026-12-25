@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-25T09:08:56-05:00",
+  "created_at": "2026-12-25T10:20:56-05:00",
   "session": "morning",
   "source": "yfinance",
   "ticker": "NNE",
@@ -63,21 +63,21 @@
     "gex": {
       "net_gex": 351168.07,
       "abs_gex": 351168.07,
-      "n_used": 185,
-      "n_skipped": 29,
+      "n_used": 186,
+      "n_skipped": 28,
       "spot_zone": "POSITIVE"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 214,
       "iv_valid": {
-        "VALID": 106,
+        "VALID": 107,
         "LOW_LIQUIDITY": 79,
-        "INVALID": 29
+        "INVALID": 28
       },
-      "strike_coverage_pct": 86.4,
+      "strike_coverage_pct": 86.9,
       "oi_coverage_pct": 100.0,
-      "valid_only_oi_coverage_pct": 20.5,
+      "valid_only_oi_coverage_pct": 20.6,
       "band_oi_coverage_pct": 100.0,
       "effective_gex_coverage_pct": 98.7
     },
@@ -85,7 +85,7 @@
       "schema_version": "second_order_v1",
       "net_vanna": 186697.0,
       "net_charm": 4178586.0,
-      "n_used": 185,
+      "n_used": 186,
       "min_dte": 6,
       "vanna_gate": true,
       "charm_gate": false
@@ -129,7 +129,7 @@
     "term_structure_momentum": 1.2644,
     "pc_ratio": 0.523,
     "pc_oi_ratio": 0.2377142857142857,
-    "oi_flow": null,
+    "oi_flow": "put_building",
     "price_momentum": 0.0233,
     "volume_ratio": null,
     "atm_iv": 0.6757844921875001,
@@ -243,11 +243,11 @@
         "expiration": "2027-01-15",
         "dte": 21,
         "call_oi": 35196.0,
-        "put_oi": 8790.0,
+        "put_oi": 8830.0,
         "call_oi_prev": 35196.0,
         "put_oi_prev": 8790.0,
         "call_delta_oi": 0.0,
-        "put_delta_oi": 0.0,
+        "put_delta_oi": 40.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 361.0,
@@ -261,8 +261,22 @@
         "atm_iv": 0.835,
         "expmove_pct": 16.71,
         "activity": "LOW",
-        "delta_exposure": 0.0,
-        "top_delta_oi": [],
+        "delta_exposure": -4000.0,
+        "top_delta_oi": [
+          {
+            "strike": 65.0,
+            "type": "put",
+            "delta_oi": 40,
+            "last_price": 39.5,
+            "notional": 158000.0,
+            "relevance": "OK",
+            "distance_pct": 722.8,
+            "volume": 39.0,
+            "magnitude": "LOW",
+            "r1": null,
+            "contract_symbol": "NNE270115P00065000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 13.0,
@@ -332,7 +346,7 @@
     "vol_environment": {
       "vix": {
         "value": 14.819999694824219,
-        "timestamp": "2026-12-25T09:08:56-05:00",
+        "timestamp": "2026-12-25T10:20:56-05:00",
         "basis": "intraday",
         "prior_close": 14.819999694824219,
         "change_1d_pct": 0.0,
@@ -379,7 +393,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
     "location.flip_levels": "NO_CROSS",
@@ -399,5 +412,5 @@
     "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-11-23",
-  "snapshot_hash": "f9afceb944325a04c96c1471d3fbb0cdb71d54d8877f6c0d020b6d9acd5a9fb1"
+  "snapshot_hash": "4dcd1d5cd5adc39972ee2980b3ac23d51fa61abec24bdde46650efed7fd6febe"
 }
