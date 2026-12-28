@@ -162,8 +162,25 @@ class EventStore:
             seq += 1
         return f"{prefix}{seq:03d}"
 
-    def append_revision(self, rev: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """追加 outcome revision；相同 (event_id, rule, anchor) 幂等跳过。"""
+    def revision_seq(self, event_id: str) -> int:
+        """该事件下一条 revision 的序号（首次调用建缓存，追加成功后自增）。"""
+        cache = getattr(self, "_rev_count_cache", None)
+        if cache is None:
+            cache = {}
+            for r in self.load_revisions():
+                cache[r["event_id"]] = cache.get(r["event_id"], 0) + 1
+            self._rev_count_cache = cache
+        return cache.get(event_id, 0) + 1
+
+    def append_revision(
+        self, rev: Dict[str, Any], supersede: bool = False
+    ) -> Optional[Dict[str, Any]]:
+        """追加 outcome revision；相同 (event_id, rule, anchor) 幂等跳过。
+
+        supersede=True 只用于显式修订（如价格口径修复后的回填）：新 revision 必须带
+        supersedes_revision_id 并精确指向该 (event, rule, anchor) 当前最新的一条，
+        否则仍按幂等跳过，避免重复或乱序覆盖。
+        """
         events, errors = self.load_events(verify=True)
         if errors:
             raise IntegrityError("哈希链校验失败，拒绝写入 revision: " + "; ".join(errors))
@@ -171,18 +188,66 @@ class EventStore:
         if rev["event_id"] not in event_ids:
             raise KeyError(f"event 不存在: {rev['event_id']}")
         existing = self.load_revisions()
-        for r in existing:
+        matches = [
+            r for r in existing
             if (
                 r["event_id"] == rev["event_id"]
                 and r.get("evaluation_rule_version") == rev.get("evaluation_rule_version")
                 and r.get("evaluation_anchor_date") == rev.get("evaluation_anchor_date")
-            ):
+            )
+        ]
+        if matches:
+            if not supersede:
                 return None  # 幂等：不重复写入
+            latest = sorted(matches, key=lambda r: str(r.get("ts") or ""))[-1]
+            if rev.get("supersedes_revision_id") != latest.get("revision_id"):
+                return None  # 修订必须指向当前最新 revision
         assert_valid_revision(rev)
         self.revisions_path.parent.mkdir(parents=True, exist_ok=True)
         with self.revisions_path.open("a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rev, ensure_ascii=False) + "\n")
         return rev
+
+    def append_revisions(self, revs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """批量追加 revision（回填用）：只做一次哈希链校验与 revision 全量读取。
+
+        幂等/修订规则与 append_revision 相同：
+          - (event_id, rule, anchor) 已存在且 rev 未带匹配的 supersedes_revision_id → 跳过；
+          - 修订必须精确指向当前最新一条 revision。
+        """
+        if not revs:
+            return []
+        events, errors = self.load_events(verify=True)
+        if errors:
+            raise IntegrityError("哈希链校验失败，拒绝写入 revision: " + "; ".join(errors))
+        event_ids = {ev["event_id"] for ev in events}
+        existing = self.load_revisions()
+        latest: Dict[tuple, Dict[str, Any]] = {}
+        for r in existing:
+            key = (r["event_id"], r.get("evaluation_rule_version"), r.get("evaluation_anchor_date"))
+            cur = latest.get(key)
+            if cur is None or str(cur.get("ts") or "") <= str(r.get("ts") or ""):
+                latest[key] = r
+        written: List[Dict[str, Any]] = []
+        lines: List[str] = []
+        for rev in revs:
+            if rev["event_id"] not in event_ids:
+                raise KeyError(f"event 不存在: {rev['event_id']}")
+            key = (rev["event_id"], rev.get("evaluation_rule_version"), rev.get("evaluation_anchor_date"))
+            cur = latest.get(key)
+            if cur is not None:
+                if rev.get("supersedes_revision_id") != cur.get("revision_id"):
+                    continue  # 幂等或未指向最新 revision
+            assert_valid_revision(rev)
+            lines.append(json.dumps(rev, ensure_ascii=False))
+            latest[key] = rev
+            written.append(rev)
+        if lines:
+            self.revisions_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.revisions_path.open("a", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(lines) + "\n")
+            self._rev_count_cache = None
+        return written
 
     def audit(self, record: Dict[str, Any]) -> Dict[str, Any]:
         self.audit_path.parent.mkdir(parents=True, exist_ok=True)

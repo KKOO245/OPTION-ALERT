@@ -33,6 +33,7 @@ from engine.edges import direction_components, mechanism_confidence, pricing_pro
 from engine.episode import EpisodeClusterer
 from engine.gate import gate_pipeline, qualification
 from engine.outcome import OutcomeEngine
+from engine.eval_data import closes_for_ticker, rv_rows_from_closes, trading_calendar_from_closes
 from engine.price_series import closes_from_analytics
 from engine.regime_map import regime_map
 from engine.setup_detector import SetupDetector
@@ -46,6 +47,8 @@ from report.morning import calendar_block, market_block, render_morning, ticker_
 from src.reminders import evening_reminder_lines, morning_reminder_lines
 from src.storage import load_rv_iv_aligned
 from validation.base_rate import conditional_setup_rate, freeze_partition, unconditional_base_rate
+from validation.setup_eval import daily_hit_rows, group_breakdown, matched_base_rate, summarize_outcomes
+from validation.oos_replay import setup_a_replay_oos
 from validation.confidence import format_rate
 from validation.data_sufficiency import label_for_episodes
 from validation.lift import lift_pp
@@ -113,6 +116,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--as-of", help="ISO 时间戳；缺省用今天")
     sp.add_argument("--event-id")
     sp.add_argument("--ticker", help="只评价该标的；缺省按事件自动分组")
+    sp.add_argument("--reevaluate", action="store_true",
+                    help="重评已闭合事件：用 data/closes 真实收盘+交易日历重新评价，只在新结果不同/原为 EXPIRED 时追加修订")
 
     sp = sub.add_parser("invalidate", help="作废事件（规则Bug/数据污染）")
     sp.add_argument("event_id")
@@ -122,9 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("episodes", help="重算 Episode 聚类并写盘")
     sp.add_argument("--calendar")
 
-    sp = sub.add_parser("validate", help="验证摘要（Base Rate/Lift/CI/数据状态）")
+    sp = sub.add_parser("validate", help="验证摘要（Base Rate/Lift/CI/数据状态/环境拆分）")
     sp.add_argument("--prices")
     sp.add_argument("--calendar")
+    sp.add_argument("--replay", help="replay_episodes_v1.jsonl 路径：附带 Setup A 长历史回放（OOS）")
+    sp.add_argument("--out", help="把验证报告写成 Markdown 文件（可选）")
 
     sp = sub.add_parser("report", help="渲染晨报/晚报")
     sp.add_argument("--session", choices=["morning", "evening"], default="morning")
@@ -288,6 +295,21 @@ def _analytics_rows(data_root: Path, ticker: str) -> list:
     return []
 
 
+def _same_outcome(old: dict, new: dict) -> bool:
+    """判断新旧 revision 结果是否实质相同（result / evaluation_status / metric_value）。"""
+    if old.get("result") != new.get("result"):
+        return False
+    if old.get("evaluation_status") != new.get("evaluation_status"):
+        return False
+    a, b = old.get("metric_value"), new.get("metric_value")
+    if a is None or b is None:
+        return a is None and b is None
+    try:
+        return abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(b)))
+    except (TypeError, ValueError):
+        return False
+
+
 def cmd_evaluate(args) -> int:
     data_root = _data_root(args)
     store = EventStore(data_root)
@@ -302,37 +324,100 @@ def cmd_evaluate(args) -> int:
         events = [e for e in events if e["event_id"] == args.event_id]
     if args.ticker:
         events = [e for e in events if e["ticker"] == args.ticker]
-    open_events = [e for e in events if e.get("lifecycle") != "CLOSED"]
-    if not open_events:
+    if args.reevaluate:
+        target_events = events
+    else:
+        # OPEN 事件 + 因数据不足（INSUFFICIENT_DATA）EXPIRED 的可重试事件
+        target_events = [
+            e for e in events
+            if e.get("lifecycle") != "CLOSED"
+            or (
+                (e.get("latest_revision") or {}).get("result") == "EXPIRED"
+                and (e.get("latest_revision") or {}).get("evaluation_status") == "INSUFFICIENT_DATA"
+            )
+        ]
+    if not target_events:
         print("没有待评价的 OPEN 事件")
         return 0
-    rv = _load_csv(args.rv, ("rv5d", "rv20d")) if args.rv else None
-    path = _load_csv(args.path, ("close",)) if args.path else None
-    cal = _load_calendar(args.calendar) if args.calendar else None
+    rv_all = _load_csv(args.rv, ("rv5d", "rv20d")) if args.rv else None
+    path_all = _load_csv(args.path, ("close",)) if args.path else None
+    cal = _load_calendar(args.calendar) if args.calendar else trading_calendar_from_closes(data_root)
+    tickers = sorted({e["ticker"] for e in target_events})
     prices_by_ticker = {}
+    rv_by_ticker = {}
+    path_by_ticker = {}
     if args.prices:
         prices_all = _load_csv(args.prices, ("close",))
-        for t in {e["ticker"] for e in open_events}:
+        for t in tickers:
             prices_by_ticker[t] = prices_all
-    else:
-        # 自动从 analytics 历史生成该标的的收盘价序列（晚报优先）
-        for t in {e["ticker"] for e in open_events}:
+    # 价格/路径：优先 data/closes 的真实日收盘（与交易日历同源）；缺失时退回 analytics 序列
+    for t in tickers:
+        if t in prices_by_ticker:
+            continue
+        closes = closes_for_ticker(data_root, t)
+        if closes:
+            prices_by_ticker[t] = closes
+            if not args.path and not args.prices:
+                path_by_ticker[t] = closes
+        else:
             prices_by_ticker[t] = closes_from_analytics(_analytics_rows(data_root, t))
+    if not args.rv:
+        for t in tickers:
+            closes = closes_for_ticker(data_root, t)
+            if closes:
+                rv_by_ticker[t] = rv_rows_from_closes(closes)
     engine = OutcomeEngine(store)
-    n = 0
-    for ev in open_events:
+    # 统一走「预览 → 批量追加」：
+    #   - 结果与最新 revision 相同 → 跳过（幂等）
+    #   - 结果不同（含从 EXPIRED 变为可评价）→ 追加新 revision 并 supersedes 旧的一条
+    rev_counts: Dict[str, int] = {}
+    for r in model["revisions"]:
+        rev_counts[r["event_id"]] = rev_counts.get(r["event_id"], 0) + 1
+    to_write = []
+    skipped = pending = 0
+    for ev in target_events:
         prices = prices_by_ticker.get(ev["ticker"], [])
         if not prices:
-            print(f"{ev['event_id']}: 无可用价格序列（analytics 为空），保持 PENDING")
+            pending += 1
             continue
-        rev = engine.evaluate(ev, prices, rv=rv, path=path, trading_days=cal, now=args.as_of)
+        rv_t = rv_all if args.rv else rv_by_ticker.get(ev["ticker"])
+        if args.path:
+            path_t = path_all
+        elif args.prices:
+            path_t = None
+        else:
+            path_t = path_by_ticker.get(ev["ticker"])
+        prev = ev.get("latest_revision")
+        rev = engine.evaluate(
+            ev, prices, rv=rv_t, path=path_t, trading_days=cal, now=args.as_of, write=False,
+        )
         if rev is None:
-            print(f"{ev['event_id']}: 窗口未结束/数据不足，保持 PENDING")
+            pending += 1
             continue
-        n += 1
-        print(f"{ev['event_id']}: -> {rev['result']} "
-              f"(metric_value={rev.get('metric_value')}, reason={rev.get('reason')})")
-    print(f"写入 revision {n} 条")
+        if prev is not None and _same_outcome(prev, rev):
+            skipped += 1
+            continue
+        rev["revision_id"] = f"REV_{ev['event_id']}_{rev_counts.get(ev['event_id'], 0) + 1}"
+        rev_counts[ev["event_id"]] = rev_counts.get(ev["event_id"], 0) + 1
+        if prev is not None:
+            rev["supersedes_revision_id"] = prev.get("revision_id")
+        to_write.append(rev)
+    stored = store.append_revisions(to_write)
+    ev_setup = {e["event_id"]: e["setup_id"] for e in model["events"]}
+    if args.reevaluate:
+        by_setup: Dict[str, Dict[str, int]] = {}
+        for r in stored:
+            sid = ev_setup.get(r["event_id"], "?")
+            d = by_setup.setdefault(sid, {})
+            d[r["result"]] = d.get(r["result"], 0) + 1
+        print(f"重评完成：写入 revision {len(stored)} 条，结果不变跳过 {skipped} 条，保持 PENDING {pending} 条")
+        for sid in sorted(by_setup):
+            print(f"  Setup {sid}: {by_setup[sid]}")
+    else:
+        for r in stored:
+            print(f"{r['event_id']}: -> {r['result']} "
+                  f"(metric_value={r.get('metric_value')}, reason={r.get('reason')})")
+        print(f"写入 revision {len(stored)} 条（跳过不变 {skipped} 条，PENDING {pending} 条）")
     return 0
 
 
@@ -352,9 +437,10 @@ def cmd_invalidate(args) -> int:
 
 
 def cmd_episodes(args) -> int:
-    store = EventStore(_data_root(args))
+    data_root = _data_root(args)
+    store = EventStore(data_root)
     model = store.read_model()
-    cal = _load_calendar(args.calendar) if args.calendar else None
+    cal = _load_calendar(args.calendar) if args.calendar else (trading_calendar_from_closes(data_root) or None)
     eps = EpisodeClusterer(store).cluster(model["events"], trading_days=cal)
     store.write_episodes(eps)
     print(f"Episode 聚类完成: {len(eps)} 条（rule=episode_v1）")
@@ -364,45 +450,205 @@ def cmd_episodes(args) -> int:
     return 0
 
 
+def _fmt_ci_span(s: dict) -> str:
+    if s.get("rate") is None or not s.get("n"):
+        return "N/A (n=0)"
+    ci = s.get("ci") or (None, None)
+    if ci[0] is None:
+        return f"{s['rate']*100:.1f}% (n={s['n']})"
+    return f"{s['rate']*100:.1f}% (n={s['n']}, 95% CI: {ci[0]*100:.1f}%-{ci[1]*100:.1f}%)"
+
+
+def _fmt_pp(rate, base) -> str:
+    if rate is None or base is None:
+        return "N/A"
+    return f"{(rate - base) * 100:+.1f}pp"
+
+
+def _fmt_pct(rate) -> str:
+    if rate is None:
+        return "N/A"
+    return f"{rate * 100:.1f}%"
+
+
+def _vix_bucket(ev: dict) -> str:
+    v = (ev.get("context") or {}).get("vix")
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return "UNKNOWN"
+    if v < 15:
+        return "<15"
+    if v < 20:
+        return "15-20"
+    if v < 25:
+        return "20-25"
+    return ">=25"
+
+
+def _session_of(ev: dict) -> str:
+    h = str(ev.get("created_at") or "")[11:13]
+    try:
+        return "morning" if int(h) < 14 else "evening"
+    except ValueError:
+        return "UNKNOWN"
+
+
+_REGIME_KEYS = [
+    ("iv_level", lambda r: (r["event"].get("regime") or {}).get("iv_level")),
+    ("price_location", lambda r: (r["event"].get("location") or {}).get("price_location")),
+    ("vix_bucket", lambda r: _vix_bucket(r["event"])),
+    ("session", lambda r: _session_of(r["event"])),
+    ("regime_trend", lambda r: (r["event"].get("regime") or {}).get("trend")),
+    ("regime_gamma", lambda r: (r["event"].get("regime") or {}).get("gamma")),
+    ("month", lambda r: str(r.get("anchor") or "")[:7]),
+]
+
+
 def cmd_validate(args) -> int:
-    store = EventStore(_data_root(args))
+    data_root = _data_root(args)
+    store = EventStore(data_root)
     model = store.read_model()
     thresholds = yaml_mini.load(Path(args.config_root) / "thresholds.yaml")
-    setups = yaml_mini.load(Path(args.config_root) / "setups.yaml")["setups"]
-    cal = _load_calendar(args.calendar) if args.calendar else None
-    eps = EpisodeClusterer(store).cluster(model["events"], trading_days=cal)
-    prices = _load_csv(args.prices, ("close",)) if args.prices else None
     setups_cfg = yaml_mini.load(Path(args.config_root) / "setups.yaml")
+    setups = setups_cfg["setups"]
     freeze_date = setups_cfg.get("rule_freeze_date", "2026-08-22")
+    cal = _load_calendar(args.calendar) if args.calendar else (trading_calendar_from_closes(data_root) or None)
+    eps = EpisodeClusterer(store).cluster(model["events"], trading_days=cal)
+    events_by_id = {e["event_id"]: e for e in model["events"]}
+    tickers = sorted({e["ticker"] for e in model["events"]})
+    closes = {}
+    rv = {}
+    for t in tickers:
+        c = closes_for_ticker(data_root, t)
+        if c:
+            closes[t] = c
+            rv[t] = rv_rows_from_closes(c)
+    as_of = max((r["date"] for c in closes.values() for r in c), default="N/A")
+    md_lines = [
+        "# OPTION-ALERT Setup 验证摘要",
+        "",
+        f"- 生成时间：{datetime.now().astimezone().isoformat(timespec='seconds')}",
+        f"- 价格口径：data/closes 真实日收盘 + 交易日历；价格数据截至 {as_of}",
+        "- 基率说明：匹配基率 = 同标的、同当期窗口逐日基率按事件/Episode 标的组成加权；全历史基率仅作背景参照",
+        "",
+    ]
+    report = {"as_of": as_of, "freeze_date": freeze_date, "setups": {}, "oos_a": None}
 
+    def log(line: str = "") -> None:
+        print(line)
+        md_lines.append(line)
+
+    hit_cache = {}
     for s in setups:
         sid = s["setup_id"]
+        pt = s["primary_target"]
+        metric = pt["metric"]
+        direction = pt["direction"]
+        threshold = float(pt["threshold"])
+        horizon = int(str(pt["horizon"]).rstrip("DHdh"))
         s_eps = [e for e in eps if e["setup_id"] == sid]
         pre, post = freeze_partition(s_eps, freeze_date)
-        cr = conditional_setup_rate(post)
+        ep_rows = []
+        for ep in s_eps:
+            ev = events_by_id.get(ep.get("representative_event_id"), {})
+            ep_rows.append({
+                "outcome": ep.get("representative_outcome", "PENDING"),
+                "ticker": ep["ticker"],
+                "anchor": str(ep.get("start_ts") or "")[:10],
+                "event": ev,
+            })
+        ev_rows = [
+            {"outcome": e.get("outcome", "PENDING"), "ticker": e["ticker"],
+             "anchor": e["created_at"][:10], "event": e}
+            for e in model["events"] if e["setup_id"] == sid
+        ]
+        ep_summ = summarize_outcomes(ep_rows)
+        ev_summ = summarize_outcomes(ev_rows)
+
+        def _hits(t: str):
+            if t not in hit_cache:
+                hit_cache[t] = daily_hit_rows(closes[t], metric, direction, threshold, horizon, rv.get(t))
+            return hit_cache[t]
+
+        hits_by_t = {t: _hits(t) for t in closes}
+        eval_eps = [r for r in ep_rows if r["outcome"] in ("CONFIRMED", "REJECTED")]
+        anchors = [(r["ticker"], r["anchor"]) for r in eval_eps]
+        base = matched_base_rate(anchors, hits_by_t)
+        base_long = matched_base_rate(anchors, hits_by_t, full_history=True)
         label = label_for_episodes(len(post), thresholds)
-        pt = s["primary_target"]
-        base = {"rate": None, "n": 0}
-        if pt["metric"] == "3D_close_return" and prices:
-            base = unconditional_base_rate(
-                prices, pt["direction"], pt["threshold"], int(pt["horizon"][:-1])
-            )
-        lift = None
-        if cr["rate"] is not None and base.get("rate") is not None:
-            lift = lift_pp(cr["rate"], base["rate"])
-        print(f"Setup {sid}: episodes={len(s_eps)} 数据状态={label}")
-        if cr["rate"] is None:
-            print(f"  条件率: N/A（无已评价独立Episode，排除 {cr['excluded']} 个非样本）")
-        else:
-            print(f"  条件率: {format_rate(cr['confirmed'], cr['n'])}")
-        print(f"  冻结划分: 冻结后 OOS Episode={len(post)} | 冻结前(仅假设)={len(pre)}")
-        invalids = sum(1 for e in s_eps if e.get("representative_outcome") == "INVALIDATED")
-        if s_eps and invalids / len(s_eps) > thresholds.get("invalidated_ratio_alert", 0.30):
-            print(f"  [数据质量告警] INVALIDATED 占比 {invalids/len(s_eps):.0%} "
-                  f"> {thresholds.get('invalidated_ratio_alert', 0.30):.0%}，请审查数据质量")
-        print(f"  Base Rate: {base['rate']*100:.1f}% (n={base['n']})"
-              if base["rate"] is not None else "  Base Rate: N/A")
-        print(f"  Lift: {lift:+.1f}pp" if lift is not None else "  Lift: N/A")
+        log(f"## Setup {sid} — {s.get('name', '')}")
+        log(f"- 规则冻结：{freeze_date}；Primary Target：{metric} {direction} {pt['threshold']} ({pt['horizon']})")
+        log(f"- 独立 Episode 条件率：{_fmt_ci_span(ep_summ)}")
+        log(f"- 事件级条件率（非独立，仅参考）：{_fmt_ci_span(ev_summ)}")
+        log(f"- 匹配基率（同标的、同期间加权）：{_fmt_ci_span({'rate': base['rate'], 'n': base['n_samples'], 'ci': None})}"
+            f" ｜ 标的数={len(base['per_ticker'])} ｜ 锚点事件={base['n_events']}")
+        log(f"- 全历史匹配基率（背景参照）：{_fmt_ci_span({'rate': base_long['rate'], 'n': base_long['n_samples'], 'ci': None})}")
+        log(f"- Lift（Episode 条件率 − 匹配基率）：{_fmt_pp(ep_summ['rate'], base['rate'])} ｜ 数据状态：{label}")
+        excl = ep_summ["excluded"]
+        print(f"  非样本（Episode）：{excl}")
+        md_lines.append(f"- 非样本（Episode）：{excl}")
+        breakdown_json = {}
+        for key_name, key_fn in _REGIME_KEYS:
+            groups = group_breakdown(ep_rows, key_fn)
+            if not groups:
+                continue
+            log(f"- 环境拆分 / {key_name}：")
+            breakdown_json[key_name] = []
+            for g in groups:
+                g_anchors = [
+                    (r["ticker"], r["anchor"]) for r in eval_eps
+                    if (key_fn(r) or "UNKNOWN") == g["group"]
+                ]
+                g_base = matched_base_rate(g_anchors, hits_by_t)
+                g_lift = _fmt_pp(g["rate"], g_base["rate"])
+                log(f"  - {g['group']}: {_fmt_ci_span(g)} ｜ 匹配基率 {_fmt_ci_span({'rate': g_base['rate'], 'n': g_base['n_samples'], 'ci': None})}"
+                    f" ｜ Lift {g_lift}")
+                breakdown_json[key_name].append({
+                    "group": g["group"], "confirmed": g["confirmed"], "rejected": g["rejected"],
+                    "n": g["n"], "rate": g["rate"], "ci": g["ci"],
+                    "matched_base_rate": g_base["rate"], "lift_pp": (g["rate"] - g_base["rate"]) * 100.0
+                    if (g["rate"] is not None and g_base["rate"] is not None) else None,
+                })
+        log("")
+        report["setups"][sid] = {
+            "metric": metric, "direction": direction, "threshold": threshold, "horizon": horizon,
+            "episode": ep_summ, "event_level": ev_summ,
+            "matched_base_rate": base["rate"], "matched_base_samples": base["n_samples"],
+            "longrun_base_rate": base_long["rate"],
+            "lift_pp": (ep_summ["rate"] - base["rate"]) * 100.0
+            if (ep_summ["rate"] is not None and base["rate"] is not None) else None,
+            "data_status": label,
+            "breakdown": breakdown_json,
+        }
+
+    if args.replay:
+        oos = setup_a_replay_oos(args.replay)
+        report["oos_a"] = oos
+        log("## Setup A — 长历史回放（SPY/QQQ 2008–2025，gamma 层代理）")
+        log(f"- 样本：{oos['source_rows']} 行；区间 {oos['date_range'][0]} ~ {oos['date_range'][1]}；{oos['note']}")
+        for key, v in oos["variants"].items():
+            sm = v["summary"]
+            ci_txt = ""
+            if sm["ci"]:
+                ci_txt = f" 95% CI {sm['ci'][0]*100:.1f}%-{sm['ci'][1]*100:.1f}%"
+            log(f"- {v['label']}: {_fmt_pct(sm['rate'])} (n={sm['n']}){ci_txt}"
+                f" ｜ 同层匹配基率 {_fmt_pct(v['matched_base_rate'])} ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
+        log("  - 分期（A 代理）：")
+        for name, v in oos["a_proxy_by_period"].items():
+            sm = v["summary"]
+            log(f"    - {name}: {_fmt_pct(sm['rate'])} (n={sm['n']}) ｜ 基率 {_fmt_pct(v['matched_base_rate'])}"
+                f" ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
+        log("  - 早/晚期拆分（A 代理）：")
+        for name, v in oos["a_proxy_split"].items():
+            sm = v["summary"]
+            log(f"    - {name}: {_fmt_pct(sm['rate'])} (n={sm['n']}) ｜ 基率 {_fmt_pct(v['matched_base_rate'])}"
+                f" ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
+        log("")
+
+    if args.out:
+        Path(args.out).write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+        print(f"报告已写入 {args.out}")
     return 0
 
 

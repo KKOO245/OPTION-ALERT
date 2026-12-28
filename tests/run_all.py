@@ -48,6 +48,8 @@ MODULES = [
     "test_report_format",
     "test_send",
     "test_validation",
+    "test_eval_autoload",
+    "test_validation_reports",
     "test_e2e_pipeline",
 ]
 

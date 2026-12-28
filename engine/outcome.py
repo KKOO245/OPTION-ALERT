@@ -46,6 +46,8 @@ class OutcomeEngine:
         path: Optional[List[Dict[str, Any]]] = None,
         trading_days: Optional[List[str]] = None,
         now: Optional[str] = None,
+        write: bool = True,
+        supersede_revision_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         pt = event["primary_target"]
         metric = pt["metric"]
@@ -58,11 +60,14 @@ class OutcomeEngine:
         if metric in ("3D_close_return", "3D_mdd"):
             start_close, start_date = _close_at(prices, anchor)
             if start_close is None:
-                return self._expired(event, anchor, "起点收盘缺失", as_of)
+                return self._expired(event, anchor, "起点收盘缺失", as_of, write=write, supersede_revision_id=supersede_revision_id)
 
         end_date = _horizon_end(anchor, horizon, trading_days)
         if end_date is None:
-            return self._expired(event, anchor, "评价日历无法计算终点", as_of)
+            # 锚点是交易日但日历尚未覆盖到窗口终点 → 窗口未结束：保持 PENDING（不写 EXPIRED）
+            if trading_days and anchor.isoformat() in {str(d)[:10] for d in trading_days}:
+                return None
+            return self._expired(event, anchor, "评价日历无法计算终点", as_of, write=write, supersede_revision_id=supersede_revision_id)
         if as_of < end_date:
             return None  # 窗口未结束：保持 PENDING，不写 revision
 
@@ -70,43 +75,47 @@ class OutcomeEngine:
             end_close, end_close_date = _close_at(prices, end_date)
             if end_close is None:
                 return self._expired(
-                    event, anchor, f"终点 {end_date} 无收盘价（数据不足）", as_of
+                    event, anchor, f"终点 {end_date} 无收盘价（数据不足）", as_of,
+                    write=write, supersede_revision_id=supersede_revision_id
                 )
             value = end_close / start_close - 1.0
             data_ts = end_close_date
             hit = _check(pt["direction"], pt["threshold"], value)
             if hit is None:
-                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of)
+                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id)
             return self._revision(event, "CONFIRMED" if hit else "REJECTED", value, anchor,
-                                  end_date, horizon, as_of, data_ts)
+                                  end_date, horizon, as_of, data_ts, write=write,
+                                  supersede_revision_id=supersede_revision_id)
 
         if metric in ("5D_rv_expansion", "5D_rv_contraction"):
             if not rv:
-                return self._expired(event, anchor, "缺少 rv 序列", as_of)
+                return self._expired(event, anchor, "缺少 rv 序列", as_of, write=write, supersede_revision_id=supersede_revision_id)
             row = _rv_at(rv, end_date)
             if row is None or row["rv20d"] is None or row["rv20d"] == 0 or row["rv5d"] is None:
-                return self._expired(event, anchor, f"终点 {end_date} 无 rv5d/rv20d", as_of)
+                return self._expired(event, anchor, f"终点 {end_date} 无 rv5d/rv20d", as_of, write=write, supersede_revision_id=supersede_revision_id)
             value = row["rv5d"] / row["rv20d"]
             hit = _check(pt["direction"], pt["threshold"], value)
             if hit is None:
-                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of)
+                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id)
             return self._revision(event, "CONFIRMED" if hit else "REJECTED", value, anchor,
-                                  end_date, horizon, as_of, end_date)
+                                  end_date, horizon, as_of, end_date, write=write,
+                                  supersede_revision_id=supersede_revision_id)
 
         if metric == "3D_mdd":
             if not path:
-                return self._expired(event, anchor, "缺少路径序列（无法计算 MDD）", as_of)
+                return self._expired(event, anchor, "缺少路径序列（无法计算 MDD）", as_of, write=write, supersede_revision_id=supersede_revision_id)
             seg = _path_between(path, start_date, end_date, start_close)
             if not seg:
-                return self._expired(event, anchor, f"{start_date}~{end_date} 无路径数据", as_of)
+                return self._expired(event, anchor, f"{start_date}~{end_date} 无路径数据", as_of, write=write, supersede_revision_id=supersede_revision_id)
             value = _max_drawdown(seg)
             hit = _check(pt["direction"], pt["threshold"], value)
             if hit is None:
-                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of)
+                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id)
             return self._revision(event, "CONFIRMED" if hit else "REJECTED", value, anchor,
-                                  end_date, horizon, as_of, end_date)
+                                  end_date, horizon, as_of, end_date, write=write,
+                                  supersede_revision_id=supersede_revision_id)
 
-        return self._expired(event, anchor, f"未知 metric: {metric}", as_of)
+        return self._expired(event, anchor, f"未知 metric: {metric}", as_of, write=write, supersede_revision_id=supersede_revision_id)
 
     # ---------- 未终局时的临时状态（供晚报 Scorecard 展示，不写 revision） ----------
     def provisional_status(
@@ -142,10 +151,12 @@ class OutcomeEngine:
                               target_status="INVALIDATED")
 
     # ---------- 内部 ----------
-    def _expired(self, event, anchor, reason, as_of) -> Dict[str, Any]:
+    def _expired(self, event, anchor, reason, as_of, write: bool = True,
+                 supersede_revision_id: Optional[str] = None) -> Dict[str, Any]:
         return self._revision(event, "EXPIRED", None, anchor, anchor, 0, as_of, anchor,
                               reason=reason, evaluation_status="INSUFFICIENT_DATA",
-                              target_status="EXPIRED")
+                              target_status="EXPIRED", write=write,
+                              supersede_revision_id=supersede_revision_id)
 
     def _revision(
         self,
@@ -160,6 +171,8 @@ class OutcomeEngine:
         reason=None,
         evaluation_status=None,
         target_status=None,
+        write: bool = True,
+        supersede_revision_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         rev = {
             "revision_id": None,  # 由 store 内幂等检查后生成
@@ -177,11 +190,20 @@ class OutcomeEngine:
             "metric_value": value,
             "reason": reason,
         }
+        if not write:
+            rev["revision_id"] = f"REV_{event['event_id']}_preview"
+            return rev
         rev["revision_id"] = f"REV_{event['event_id']}_{_revision_seq(self.store, event['event_id'])}"
+        if supersede_revision_id:
+            rev["supersedes_revision_id"] = supersede_revision_id
+            return self.store.append_revision(rev, supersede=True)
         return self.store.append_revision(rev)
 
 
 def _revision_seq(store, event_id: str) -> int:
+    fn = getattr(store, "revision_seq", None)
+    if callable(fn):
+        return fn(event_id)
     return 1 + sum(1 for r in store.load_revisions() if r["event_id"] == event_id)
 
 
