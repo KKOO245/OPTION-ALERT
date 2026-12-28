@@ -17,9 +17,39 @@ from typing import Any, Dict, List, Optional
 
 from engine.schema import parse_horizon
 
+# 可成交入场口径（2026-12-28 修复前视偏差）：
+#   早报（本地时间 < 16:00）→ 当日收盘可执行；
+#   晚报/盘后（本地时间 >= 16:00）→ 当日收盘已过，最早可执行价顺延到下一交易日收盘。
+EXEC_ENTRY_RULE = "executable_close_v2"
+
 
 def _iso_day(s: str) -> date:
     return date.fromisoformat(s[:10])
+
+
+def _is_after_close(created_at: Any) -> bool:
+    """created_at 的本地小时 >= 16 视为盘后信号。"""
+    try:
+        return int(str(created_at)[11:13]) >= 16
+    except (TypeError, ValueError):
+        return False
+
+
+def _next_trading_day(anchor: date, trading_days: Optional[List[str]]) -> Optional[date]:
+    """anchor 的下一个交易日；日历未提供时按工作日推进。"""
+    if trading_days:
+        days = sorted(str(d)[:10] for d in trading_days)
+        try:
+            idx = days.index(anchor.isoformat())
+        except ValueError:
+            return None
+        if idx + 1 < len(days):
+            return date.fromisoformat(days[idx + 1])
+        return None
+    d = anchor + timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
 
 
 def _weekdays_between(a: date, b: date) -> int:
@@ -48,6 +78,7 @@ class OutcomeEngine:
         now: Optional[str] = None,
         write: bool = True,
         supersede_revision_id: Optional[str] = None,
+        entry_rule: str = EXEC_ENTRY_RULE,
     ) -> Optional[Dict[str, Any]]:
         pt = event["primary_target"]
         metric = pt["metric"]
@@ -56,18 +87,35 @@ class OutcomeEngine:
         anchor = _iso_day(event["created_at"])
         as_of = datetime.fromisoformat(now).date() if now else date.today()
 
+        # 入场基准日：价格类目标用可成交口径（盘后信号顺延到下一交易日收盘）
+        horizon_base = anchor
+        if entry_rule == EXEC_ENTRY_RULE and metric in ("3D_close_return", "3D_mdd"):
+            if _is_after_close(event.get("created_at")):
+                nxt = _next_trading_day(anchor, trading_days)
+                if nxt is None:
+                    if trading_days and anchor.isoformat() in {str(d)[:10] for d in trading_days}:
+                        return None  # 日历尚未覆盖到下一交易日 → 保持 PENDING
+                    return self._expired(
+                        event, anchor, "评价日历无法计算入场日", as_of, write=write,
+                        supersede_revision_id=supersede_revision_id, entry_rule=entry_rule,
+                    )
+                horizon_base = nxt
+
         start_close = start_date = None
         if metric in ("3D_close_return", "3D_mdd"):
-            start_close, start_date = _close_at(prices, anchor)
+            start_close, start_date = _close_at(prices, horizon_base)
             if start_close is None:
-                return self._expired(event, anchor, "起点收盘缺失", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(
+                    event, anchor, f"起点 {horizon_base} 收盘缺失", as_of, write=write,
+                    supersede_revision_id=supersede_revision_id, entry_rule=entry_rule,
+                )
 
-        end_date = _horizon_end(anchor, horizon, trading_days)
+        end_date = _horizon_end(horizon_base, horizon, trading_days)
         if end_date is None:
             # 锚点是交易日但日历尚未覆盖到窗口终点 → 窗口未结束：保持 PENDING（不写 EXPIRED）
             if trading_days and anchor.isoformat() in {str(d)[:10] for d in trading_days}:
                 return None
-            return self._expired(event, anchor, "评价日历无法计算终点", as_of, write=write, supersede_revision_id=supersede_revision_id)
+            return self._expired(event, anchor, "评价日历无法计算终点", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
         if as_of < end_date:
             return None  # 窗口未结束：保持 PENDING，不写 revision
 
@@ -82,40 +130,40 @@ class OutcomeEngine:
             data_ts = end_close_date
             hit = _check(pt["direction"], pt["threshold"], value)
             if hit is None:
-                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             return self._revision(event, "CONFIRMED" if hit else "REJECTED", value, anchor,
                                   end_date, horizon, as_of, data_ts, write=write,
-                                  supersede_revision_id=supersede_revision_id)
+                                  supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
 
         if metric in ("5D_rv_expansion", "5D_rv_contraction"):
             if not rv:
-                return self._expired(event, anchor, "缺少 rv 序列", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, "缺少 rv 序列", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             row = _rv_at(rv, end_date)
             if row is None or row["rv20d"] is None or row["rv20d"] == 0 or row["rv5d"] is None:
-                return self._expired(event, anchor, f"终点 {end_date} 无 rv5d/rv20d", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, f"终点 {end_date} 无 rv5d/rv20d", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             value = row["rv5d"] / row["rv20d"]
             hit = _check(pt["direction"], pt["threshold"], value)
             if hit is None:
-                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             return self._revision(event, "CONFIRMED" if hit else "REJECTED", value, anchor,
                                   end_date, horizon, as_of, end_date, write=write,
-                                  supersede_revision_id=supersede_revision_id)
+                                  supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
 
         if metric == "3D_mdd":
             if not path:
-                return self._expired(event, anchor, "缺少路径序列（无法计算 MDD）", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, "缺少路径序列（无法计算 MDD）", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             seg = _path_between(path, start_date, end_date, start_close)
             if not seg:
-                return self._expired(event, anchor, f"{start_date}~{end_date} 无路径数据", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, f"{start_date}~{end_date} 无路径数据", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             value = _max_drawdown(seg)
             hit = _check(pt["direction"], pt["threshold"], value)
             if hit is None:
-                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id)
+                return self._expired(event, anchor, "方向/阈值配置无法判定", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
             return self._revision(event, "CONFIRMED" if hit else "REJECTED", value, anchor,
                                   end_date, horizon, as_of, end_date, write=write,
-                                  supersede_revision_id=supersede_revision_id)
+                                  supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
 
-        return self._expired(event, anchor, f"未知 metric: {metric}", as_of, write=write, supersede_revision_id=supersede_revision_id)
+        return self._expired(event, anchor, f"未知 metric: {metric}", as_of, write=write, supersede_revision_id=supersede_revision_id, entry_rule=entry_rule)
 
     # ---------- 未终局时的临时状态（供晚报 Scorecard 展示，不写 revision） ----------
     def provisional_status(
@@ -152,11 +200,13 @@ class OutcomeEngine:
 
     # ---------- 内部 ----------
     def _expired(self, event, anchor, reason, as_of, write: bool = True,
-                 supersede_revision_id: Optional[str] = None) -> Dict[str, Any]:
+                 supersede_revision_id: Optional[str] = None,
+                 entry_rule: str = EXEC_ENTRY_RULE) -> Dict[str, Any]:
         return self._revision(event, "EXPIRED", None, anchor, anchor, 0, as_of, anchor,
                               reason=reason, evaluation_status="INSUFFICIENT_DATA",
                               target_status="EXPIRED", write=write,
-                              supersede_revision_id=supersede_revision_id)
+                              supersede_revision_id=supersede_revision_id,
+                              entry_rule=entry_rule)
 
     def _revision(
         self,
@@ -173,14 +223,18 @@ class OutcomeEngine:
         target_status=None,
         write: bool = True,
         supersede_revision_id: Optional[str] = None,
+        entry_rule: str = EXEC_ENTRY_RULE,
     ) -> Optional[Dict[str, Any]]:
+        rule_version = event.get("target_version", "targets_v1")
+        if entry_rule == EXEC_ENTRY_RULE:
+            rule_version = f"{rule_version}+exec_close_v2"
         rev = {
             "revision_id": None,  # 由 store 内幂等检查后生成
             "event_id": event["event_id"],
             "result": result,
             "target_status": target_status or result,
             "evaluation_status": evaluation_status or "EVALUABLE",
-            "evaluation_rule_version": event.get("target_version", "targets_v1"),
+            "evaluation_rule_version": rule_version,
             "snapshot_hash": event["snapshot_hash"],
             "data_timestamp": _iso(data_ts),
             "ts": _iso(as_of),

@@ -90,14 +90,36 @@ def matched_base_rate(
     anchors: Iterable[Tuple[str, str]],
     hits_by_ticker: Dict[str, List[Tuple[str, bool]]],
     full_history: bool = False,
+    by_month: bool = False,
 ) -> Dict[str, Any]:
     """按 (ticker, anchor_date) 样本组成加权的基率。
 
     full_history=False: 每个标的只取该标的事件锚点日期跨度 [min,max] 内的逐日基率（同期同标的）；
-    full_history=True : 每个标的取全部可用历史（仅作背景参照）。
+    full_history=True : 每个标的取全部可用历史（仅作背景参照）；
+    by_month=True     : 再把基率按锚点所在自然月匹配（ticker × month），逐锚点等权平均。
     返回 {"rate", "n_events", "n_samples", "per_ticker"}；无样本 rate=None。
     """
     anchors = [(t, d) for t, d in anchors]
+    if by_month:
+        rows_by_t: Dict[str, List[Tuple[str, bool]]] = {}
+        weighted = 0.0
+        covered = 0
+        samples = 0
+        for t, d in anchors:
+            if t not in rows_by_t:
+                rows_by_t[t] = hits_by_ticker.get(t) or []
+            rows = [(x, h) for x, h in rows_by_t[t] if x[:7] == d[:7]]
+            if not rows:
+                continue
+            weighted += sum(1 for _, h in rows if h) / len(rows)
+            covered += 1
+            samples += len(rows)
+        return {
+            "rate": weighted / covered if covered else None,
+            "n_events": len(anchors),
+            "n_samples": samples,
+            "per_ticker": {},
+        }
     by_t: Dict[str, List[str]] = {}
     for t, d in anchors:
         by_t.setdefault(t, []).append(d)
@@ -126,6 +148,44 @@ def matched_base_rate(
         "n_events": total_w,
         "n_samples": total_samples,
         "per_ticker": per_ticker,
+    }
+
+
+def weekly_cluster_ci(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """按锚点自然周聚类的稳健 95% 置信区间（修正同一周多标的/重叠窗口的相关性）。
+
+    输入行需含 anchor（YYYY-MM-DD）与 outcome。聚类数过少（<4）返回 None，不硬算。
+    """
+    from datetime import date as _date
+
+    clusters: Dict[str, List[bool]] = {}
+    for r in rows:
+        o = r.get("outcome")
+        if o not in ("CONFIRMED", "REJECTED"):
+            continue
+        d = str(r.get("anchor") or "")[:10]
+        try:
+            iso = _date.fromisoformat(d).isocalendar()
+            key = f"{iso[0]}-W{iso[1]:02d}"
+        except ValueError:
+            key = d[:7] or "UNKNOWN"
+        clusters.setdefault(key, []).append(o == "CONFIRMED")
+    n = sum(len(v) for v in clusters.values())
+    G = len(clusters)
+    if n == 0 or G < 4:
+        return {"ci": None, "clusters": G}
+    p = sum(sum(1 for x in v if x) for v in clusters.values()) / n
+    sse = 0.0
+    for v in clusters.values():
+        n_i = len(v)
+        k_i = sum(1 for x in v if x)
+        sse += (k_i - n_i * p) ** 2
+    var = (G / (G - 1)) * sse / (n * n)
+    se = math.sqrt(var) if var > 0 else 0.0
+    return {
+        "ci": (max(0.0, p - 1.96 * se), min(1.0, p + 1.96 * se)),
+        "clusters": G,
+        "se": se,
     }
 
 
@@ -173,3 +233,63 @@ def group_breakdown(
             continue
         out.append({"group": k, **s})
     return out
+
+
+def setup_validation_card(
+    episodes: Iterable[Dict[str, Any]],
+    data_root: Any,
+    setup_id: str,
+    metric: str,
+    direction: str,
+    threshold: float,
+    horizon: int,
+) -> Dict[str, Any]:
+    """日报验证卡：某 Setup 的独立 Episode 命中率、标的×月匹配基率、Lift、CI 与证据标签。"""
+    from engine.eval_data import closes_for_ticker, rv_rows_from_closes
+
+    s_eps = [e for e in episodes if e.get("setup_id") == setup_id]
+    rows = [
+        {
+            "outcome": ep.get("representative_outcome", "PENDING"),
+            "ticker": ep.get("ticker"),
+            "anchor": str(ep.get("start_ts") or "")[:10],
+        }
+        for ep in s_eps
+    ]
+    summ = summarize_outcomes(rows)
+    eval_rows = [r for r in rows if r["outcome"] in ("CONFIRMED", "REJECTED")]
+    anchors = [(r["ticker"], r["anchor"]) for r in eval_rows]
+    hits: Dict[str, List[Tuple[str, bool]]] = {}
+    for t in sorted({t for t, _ in anchors}):
+        c = closes_for_ticker(data_root, t)
+        hits[t] = daily_hit_rows(c, metric, direction, threshold, horizon, rv_rows_from_closes(c)) if c else []
+    base = matched_base_rate(anchors, hits, by_month=True)
+    cluster = weekly_cluster_ci(eval_rows)
+    ci = cluster.get("ci") or summ.get("ci")
+    base_rate = base.get("rate")
+    if summ["n"] == 0:
+        evidence = "无已评价样本（观察级）"
+    elif summ["n"] < 10:
+        evidence = "样本不足（观察级）"
+    elif base_rate is None or ci is None:
+        evidence = "观察级（基率不足，不可作信号）"
+    elif ci[0] > base_rate:
+        evidence = "观察级：点估计高于基率，聚类稳健 CI 下界高于基率（仍非交易信号）"
+    elif ci[1] < base_rate:
+        evidence = "观察级：低于基率（不可作为信号）"
+    else:
+        evidence = "观察级：与基率不可区分（不可作为信号）"
+    return {
+        "n": summ["n"],
+        "confirmed": summ["confirmed"],
+        "rejected": summ["rejected"],
+        "rate": summ["rate"],
+        "ci": ci,
+        "cluster_ci": cluster.get("ci"),
+        "cluster_weeks": cluster.get("clusters"),
+        "matched_base_rate": base_rate,
+        "matched_base_events": base.get("n_events"),
+        "lift_pp": (summ["rate"] - base_rate) * 100.0
+        if (summ["rate"] is not None and base_rate is not None) else None,
+        "evidence": evidence,
+    }

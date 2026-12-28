@@ -177,3 +177,37 @@ def test_trend_regime_thresholds():
     assert trend_regime(-0.01) == "DOWN"
     assert trend_regime(0.0) == "RANGE"
     assert trend_regime(0.01) == "UP"
+
+
+def test_evening_event_enters_next_trading_day():
+    """盘后（>=16:00）信号顺延到下一交易日收盘作为入场；早报不受影响。"""
+    dates = _bdays()
+    anchor = dates.index("2026-08-21")  # 周五
+    prices = [{"date": d, "close": 100.0} for d in dates]
+    # D 收盘 100 → D+3 收盘 95（早报 3D 跌 5% → CONFIRMED）
+    prices[anchor + 3]["close"] = 95.0
+    # 盘后入场基准 = D+1（下一交易日，周一）；D+1 收盘设为 100，终点 D+4=101 → REJECTED
+    prices[anchor + 1]["close"] = 100.0
+    prices[anchor + 4]["close"] = 101.0
+    with tempfile.TemporaryDirectory() as tmp:
+        store = EventStore(tmp)
+        morning = store.append_event(valid_event(
+            event_id="SOXX_20260821_A_001", created_at="2026-08-21T10:15:00-04:00"
+        ))
+        evening = store.append_event(valid_event(
+            event_id="SOXX_20260821_A_002", created_at="2026-08-21T21:00:00-04:00"
+        ))
+        eng = OutcomeEngine(store)
+        r_m = eng.evaluate(morning, prices, trading_days=dates, now="2026-12-28T10:00:00-05:00", write=False)
+        r_e = eng.evaluate(evening, prices, trading_days=dates, now="2026-12-28T10:00:00-05:00", write=False)
+        assert r_m["result"] == "CONFIRMED"
+        assert r_e["result"] == "REJECTED"
+        assert r_e["evaluation_rule_version"].endswith("+exec_close_v2")
+
+
+def test_repriced_location_can_be_below_flip():
+    """重定价网格（net_gex<0、primary flip 在现价上方）应产出 below_flip 位置。"""
+    from engine.regime_map import _zero_crossings
+    net = [{"spot": 100.0, "net_gex": -5.0}, {"spot": 105.0, "net_gex": 5.0}]
+    flips = _zero_crossings(net)
+    assert flips == [102.5]

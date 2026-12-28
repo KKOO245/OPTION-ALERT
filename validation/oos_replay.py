@@ -212,3 +212,127 @@ def setup_a_replay_oos(replay_path: str | Path) -> Dict[str, Any]:
             "below_flip 分支无法在长历史复现；A 代理实际覆盖 near_put_concentration 分支。"
         ),
     }
+
+
+def build_repriced_features(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """从重定价回放行（layer=gamma_repriced）构造特征：primary flip 与实盘同口径。"""
+    by_ticker: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rows:
+        if r.get("layer") == "gamma_repriced":
+            by_ticker.setdefault(r.get("ticker"), []).append(r)
+    feats: List[Dict[str, Any]] = []
+    for ticker, rs in by_ticker.items():
+        rs.sort(key=lambda x: x.get("date", ""))
+        prev_spot: Optional[float] = None
+        for r in rs:
+            inp = r.get("inputs") or {}
+            out = r.get("outcome") or {}
+            spot = inp.get("spot")
+            net = inp.get("net_gex_at_spot")
+            if net is None:
+                net = inp.get("net_gex")
+            flips = inp.get("flip_levels") or []
+            primary = inp.get("primary_flip")
+            price_ref = primary if primary is not None else (flips[0] if flips else None)
+            loc = (
+                price_location_of(spot, price_ref, inp.get("call_wall"), inp.get("put_wall"))
+                if spot is not None
+                else None
+            )
+            pct = (spot / prev_spot - 1.0) if (spot and prev_spot) else None
+            ret3 = out.get("ret_3d")
+            feats.append({
+                "ticker": ticker,
+                "date": str(r.get("date", ""))[:10],
+                "spot": spot,
+                "net_gex": net,
+                "primary_flip": primary,
+                "location": loc,
+                "trend": trend_regime(pct),
+                "ret_3d": ret3,
+                "hit": (ret3 is not None and ret3 <= TARGET_THRESHOLD),
+            })
+            prev_spot = spot
+    return feats
+
+
+def setup_a_repriced_oos(repriced_path: str | Path) -> Dict[str, Any]:
+    """Setup A 全规则（含 below_flip）在实盘同口径重定价长历史回放上的表现。"""
+    import collections
+
+    rows = []
+    with open(repriced_path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    feats = build_repriced_features(rows)
+    universe = [r for r in feats if r.get("ret_3d") is not None]
+
+    def _is_a(r: Dict[str, Any]) -> bool:
+        return (
+            r.get("net_gex") is not None
+            and r["net_gex"] < 0
+            and r.get("trend") == "DOWN"
+            and r.get("location") in ("below_flip", "near_put_concentration")
+        )
+
+    variants = [
+        ("all_repriced", "全部重定价回放行（对照）", lambda r: True),
+        ("gamma_negative", "仅 Gamma NEGATIVE（实盘同口径）",
+         lambda r: r.get("net_gex") is not None and r["net_gex"] < 0),
+        ("gamma_neg_trend_down", "Gamma NEGATIVE + 趋势 DOWN",
+         lambda r: r.get("net_gex") is not None and r["net_gex"] < 0 and r.get("trend") == "DOWN"),
+        ("below_flip_only", "仅 below_flip",
+         lambda r: r.get("location") == "below_flip"),
+        ("a_full", "A 全规则代理（负 Gamma + 趋势 DOWN + below_flip/近 Put 墙）", _is_a),
+    ]
+    results: Dict[str, Any] = {}
+    for key, label, pred in variants:
+        sel = [r for r in universe if pred(r)]
+        summ = _summarize(sel)
+        base = _matched_base(sel, universe)
+        results[key] = {
+            "label": label,
+            "summary": summ,
+            "matched_base_rate": base.get("rate"),
+            "n_strata": base.get("n_strata"),
+            "lift_pp": ((summ["rate"] - base["rate"]) * 100.0)
+            if (summ["rate"] is not None and base.get("rate") is not None) else None,
+        }
+    a_rows = [r for r in universe if _is_a(r)]
+    by_period = {}
+    for name, lo, hi in PERIOD_BLOCKS:
+        sub = [r for r in a_rows if lo <= r["date"] <= hi]
+        summ = _summarize(sub)
+        base = _matched_base(sub, universe)
+        by_period[name] = {
+            "summary": summ,
+            "matched_base_rate": base.get("rate"),
+            "lift_pp": ((summ["rate"] - base["rate"]) * 100.0)
+            if (summ["rate"] is not None and base.get("rate") is not None) else None,
+        }
+    early = [r for r in a_rows if r["date"] <= "2016-12-31"]
+    late = [r for r in a_rows if r["date"] > "2016-12-31"]
+    split = {}
+    for name, sub in (("2008-2016", early), ("2017-2025", late)):
+        summ = _summarize(sub)
+        base = _matched_base(sub, universe)
+        split[name] = {
+            "summary": summ,
+            "matched_base_rate": base.get("rate"),
+            "lift_pp": ((summ["rate"] - base["rate"]) * 100.0)
+            if (summ["rate"] is not None and base.get("rate") is not None) else None,
+        }
+    loc_counts = dict(collections.Counter(r.get("location") for r in universe))
+    return {
+        "source_rows": len(universe),
+        "tickers": sorted({r["ticker"] for r in universe}),
+        "date_range": [min((r["date"] for r in universe), default=None),
+                       max((r["date"] for r in universe), default=None)],
+        "variants": results,
+        "a_proxy_by_period": by_period,
+        "a_proxy_split": split,
+        "location_counts": loc_counts,
+        "note": "重定价口径与 live regime_map 一致（sticky-strike BS 重定价 + sign_resolved_nearest primary flip）；含 below_flip 分支。",
+    }

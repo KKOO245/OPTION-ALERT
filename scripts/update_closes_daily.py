@@ -78,7 +78,37 @@ def _fetch_history(t: str, start: str | None = None, period: str = "max"):
     return h[["date", "open", "high", "low", "close", "adj_close", "volume"]]
 
 
-def update_ticker(t: str) -> tuple[int, int]:
+SPLIT_JUMP_RATIO = (0.80, 1.25)  # 新行收盘/存量末行收盘超出该区间 → 疑似拆股，全历史重刷
+
+
+def _full_refresh(t: str, path: Path):
+    """用 yfinance 全历史重刷（Close 已是当前拆股复权口径），返回行数或 0。
+
+    背景（2026-12-28）：增量追加时 yfinance 的 Close 是“当下复权”值，存量历史行在
+    新拆股后不会自动重算；SOXX(3:1)、SNDK(8:1) 就是这样在 CSV 里留下断点。
+    检测到新行与存量末行大幅跳变时调用本函数，整表重写回同一复权口径。
+    """
+    end = (_et_today() - datetime.timedelta(days=1)).isoformat()
+    try:
+        h = _fetch_history(t, period="max")
+    except Exception as e:  # noqa: BLE001
+        print(f"[closes] {t} 全历史重刷失败: {e}", flush=True)
+        return 0
+    if h is None:
+        return 0
+    h = h[h["date"] <= end]
+    h = h[h["close"].notna() & (h["close"] > 0)]
+    h = h[(h["close"] >= h["low"] - PRICE_TOL) & (h["close"] <= h["high"] + PRICE_TOL)]
+    if h.empty:
+        return 0
+    h["adj_close"] = h["adj_close"].fillna(h["close"])
+    h = h.sort_values("date").drop_duplicates(subset=["date"], keep="last")
+    h.to_csv(path, index=False)
+    print(f"[closes] {t}: 全历史复权重刷 {len(h)} 行 → {path}", flush=True)
+    return len(h)
+
+
+def update_ticker(t: str, force_full: bool = False) -> tuple[int, int]:
     """更新单标的。返回 (新增行数, 修复空值行数)。"""
     path = CLOSES_DIR / f"{t}.csv"
     if not path.exists():
@@ -108,6 +138,8 @@ def update_ticker(t: str) -> tuple[int, int]:
     df["date"] = pd.to_datetime(df["date"]).dt.strftime("%Y-%m-%d")
     last = df["date"].max()
     end = (_et_today() - datetime.timedelta(days=1)).isoformat()
+    if force_full:
+        return _full_refresh(t, path), 0
     # 待补日期：① 历史行 close/adj_close 为空 ② 比 last 更新的日期
     cutoff = (datetime.date.fromisoformat(end) - datetime.timedelta(days=MAX_REPAIR_DAYS)).isoformat()
     blank = df["close"].isna() | df["adj_close"].isna()
@@ -132,6 +164,20 @@ def update_ticker(t: str) -> tuple[int, int]:
     new_src = h[h["date"] > last]
     if patch_src.empty and new_src.empty:
         return 0, 0
+    # 拆股/合股闸门：新行与存量末行收盘价大幅跳变（且非数据空洞）→ 全历史重刷，不增量追加
+    if not new_src.empty:
+        try:
+            prev_close = float(df.loc[df["date"] == last, "close"].iloc[-1])
+            new_close = float(new_src.sort_values("date")["close"].iloc[0])
+        except Exception:  # noqa: BLE001
+            prev_close = new_close = None
+        if prev_close and new_close:
+            ratio = new_close / prev_close
+            if ratio < SPLIT_JUMP_RATIO[0] or ratio > SPLIT_JUMP_RATIO[1]:
+                print(f"[closes] {t}: 新行/末行收盘比 {ratio:.3f} 超出正常区间，疑似拆股/合股 → 全历史复权重刷", flush=True)
+                n = _full_refresh(t, path)
+                if n:
+                    return n, 0
     # 修复：只填该行空着的 close/adj_close，档案原有 OHLCV 一律不动
     base = df.copy()
     if not patch_src.empty:
@@ -160,9 +206,10 @@ def main() -> int:
         pass
     p = argparse.ArgumentParser(description="每日收盘价更新（workflow 后台）")
     p.add_argument("--tickers", nargs="*", help="默认全部报告标的")
+    p.add_argument("--full-refresh", action="store_true", help="强制全历史复权重刷（修复拆股断点用）")
     args = p.parse_args()
     tickers = [t.upper() for t in args.tickers] if args.tickers else _tickers()
-    stats = [update_ticker(t) for t in tickers]
+    stats = [update_ticker(t, force_full=args.full_refresh) for t in tickers]
     added = sum(a for a, _ in stats)
     repaired = sum(b for _, b in stats)
     print(f"[closes] 完成：新增 {added} 行 / 修复空值 {repaired} 行 / 标的 {len(tickers)} 个", flush=True)

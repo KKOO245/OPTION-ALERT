@@ -95,3 +95,24 @@ def test_replay_oos_selects_a_proxy_and_matches_base():
     assert abs(ap["matched_base_rate"] - 0.5) < 1e-9
     assert abs(ap["lift_pp"]) < 1e-9
     assert res["below_flip_negative_gamma_rows"] == 0
+
+
+def test_matched_base_rate_by_month():
+    hits = {
+        "AAA": [("2026-01-02", True), ("2026-02-02", False), ("2026-02-03", False)],
+    }
+    anchors = [("AAA", "2026-01-05"), ("AAA", "2026-02-10")]
+    assert abs(matched_base_rate(anchors, hits, by_month=True)["rate"] - 0.5) < 1e-9
+    # 未按月：窗口 01-05..02-10 内只有 2 月两行，0/2
+    assert abs(matched_base_rate(anchors, hits)["rate"] - 0.0) < 1e-9
+
+
+def test_weekly_cluster_ci_conservative():
+    from validation.setup_eval import weekly_cluster_ci
+    rows = []
+    for w in range(6):
+        d = f"2026-0{w+1}-01"
+        rows.append({"anchor": d, "outcome": "CONFIRMED" if w < 4 else "REJECTED"})
+    res = weekly_cluster_ci(rows)
+    assert res["clusters"] == 6 and res["ci"] is not None
+    assert res["ci"][0] < 4 / 6 < res["ci"][1]

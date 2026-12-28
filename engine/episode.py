@@ -53,6 +53,9 @@ class EpisodeClusterer:
         by_key: Dict[tuple, List[Dict[str, Any]]] = {}
         for ev in events:
             by_key.setdefault((ev["setup_id"], ev["ticker"]), []).append(ev)
+        day_index = None
+        if trading_days:
+            day_index = {str(d)[:10]: i for i, d in enumerate(sorted(str(x)[:10] for x in trading_days))}
 
         episodes: List[Dict[str, Any]] = []
         for (setup_id, ticker), evs in sorted(by_key.items()):
@@ -60,11 +63,12 @@ class EpisodeClusterer:
             cluster: List[Dict[str, Any]] = []
             for ev in evs:
                 if cluster:
-                    gap = _trading_gap(
-                        _iso_day(cluster[-1]["created_at"]),
-                        _iso_day(ev["created_at"]),
-                        trading_days,
-                    )
+                    a = _iso_day(cluster[-1]["created_at"])
+                    b = _iso_day(ev["created_at"])
+                    if day_index is not None and a.isoformat() in day_index and b.isoformat() in day_index:
+                        gap = max(0, day_index[b.isoformat()] - day_index[a.isoformat()] - 1)
+                    else:
+                        gap = _trading_gap(a, b, trading_days)
                     if gap > self.max_gap:
                         episodes.append(self._make_episode(cluster))
                         cluster = []

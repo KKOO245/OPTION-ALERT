@@ -33,6 +33,7 @@ from engine.edges import direction_components, mechanism_confidence, pricing_pro
 from engine.episode import EpisodeClusterer
 from engine.gate import gate_pipeline, qualification
 from engine.outcome import OutcomeEngine
+from engine.schema import parse_horizon
 from engine.eval_data import closes_for_ticker, rv_rows_from_closes, trading_calendar_from_closes
 from engine.price_series import closes_from_analytics
 from engine.regime_map import regime_map
@@ -47,8 +48,8 @@ from report.morning import calendar_block, market_block, render_morning, ticker_
 from src.reminders import evening_reminder_lines, morning_reminder_lines
 from src.storage import load_rv_iv_aligned
 from validation.base_rate import conditional_setup_rate, freeze_partition, unconditional_base_rate
-from validation.setup_eval import daily_hit_rows, group_breakdown, matched_base_rate, summarize_outcomes
-from validation.oos_replay import setup_a_replay_oos
+from validation.setup_eval import daily_hit_rows, group_breakdown, matched_base_rate, summarize_outcomes, weekly_cluster_ci, setup_validation_card
+from validation.oos_replay import setup_a_replay_oos, setup_a_repriced_oos
 from validation.confidence import format_rate
 from validation.data_sufficiency import label_for_episodes
 from validation.lift import lift_pp
@@ -131,6 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--prices")
     sp.add_argument("--calendar")
     sp.add_argument("--replay", help="replay_episodes_v1.jsonl 路径：附带 Setup A 长历史回放（OOS）")
+    sp.add_argument("--repriced-replay", help="replay_repriced_v1.jsonl 路径：实盘同口径重定价长历史（含 below_flip）")
     sp.add_argument("--out", help="把验证报告写成 Markdown 文件（可选）")
 
     sp = sub.add_parser("report", help="渲染晨报/晚报")
@@ -567,24 +569,35 @@ def cmd_validate(args) -> int:
         ev_summ = summarize_outcomes(ev_rows)
 
         def _hits(t: str):
-            if t not in hit_cache:
-                hit_cache[t] = daily_hit_rows(closes[t], metric, direction, threshold, horizon, rv.get(t))
-            return hit_cache[t]
+            # 缓存键必须包含 Setup 的指标/方向/阈值/期限；只按 ticker 会串用第一个 Setup 的基率
+            key = (t, metric, direction, threshold, horizon)
+            if key not in hit_cache:
+                hit_cache[key] = daily_hit_rows(
+                    closes[t], metric, direction, threshold, horizon, rv.get(t)
+                )
+            return hit_cache[key]
 
         hits_by_t = {t: _hits(t) for t in closes}
         eval_eps = [r for r in ep_rows if r["outcome"] in ("CONFIRMED", "REJECTED")]
         anchors = [(r["ticker"], r["anchor"]) for r in eval_eps]
         base = matched_base_rate(anchors, hits_by_t)
+        base_month = matched_base_rate(anchors, hits_by_t, by_month=True)
         base_long = matched_base_rate(anchors, hits_by_t, full_history=True)
+        cluster = weekly_cluster_ci(eval_eps)
         label = label_for_episodes(len(post), thresholds)
         log(f"## Setup {sid} — {s.get('name', '')}")
         log(f"- 规则冻结：{freeze_date}；Primary Target：{metric} {direction} {pt['threshold']} ({pt['horizon']})")
         log(f"- 独立 Episode 条件率：{_fmt_ci_span(ep_summ)}")
+        if cluster.get("ci"):
+            ci = cluster["ci"]
+            log(f"- 按周聚类稳健 95% CI：{ci[0]*100:.1f}%-{ci[1]*100:.1f}%（聚类周数={cluster['clusters']}，修正同周/重叠窗口相关）")
         log(f"- 事件级条件率（非独立，仅参考）：{_fmt_ci_span(ev_summ)}")
         log(f"- 匹配基率（同标的、同期间加权）：{_fmt_ci_span({'rate': base['rate'], 'n': base['n_samples'], 'ci': None})}"
             f" ｜ 标的数={len(base['per_ticker'])} ｜ 锚点事件={base['n_events']}")
+        log(f"- 匹配基率（同标的 × 同月加权）：{_fmt_ci_span({'rate': base_month['rate'], 'n': base_month['n_samples'], 'ci': None})}")
         log(f"- 全历史匹配基率（背景参照）：{_fmt_ci_span({'rate': base_long['rate'], 'n': base_long['n_samples'], 'ci': None})}")
-        log(f"- Lift（Episode 条件率 − 匹配基率）：{_fmt_pp(ep_summ['rate'], base['rate'])} ｜ 数据状态：{label}")
+        log(f"- Lift（Episode 条件率 − 匹配基率）：{_fmt_pp(ep_summ['rate'], base['rate'])}"
+            f" ｜ Lift（− 标的×月基率）：{_fmt_pp(ep_summ['rate'], base_month['rate'])} ｜ 样本量等级：{label}（仅按 Episode 数，不代表验证通过）")
         excl = ep_summ["excluded"]
         print(f"  非样本（Episode）：{excl}")
         md_lines.append(f"- 非样本（Episode）：{excl}")
@@ -600,9 +613,9 @@ def cmd_validate(args) -> int:
                     (r["ticker"], r["anchor"]) for r in eval_eps
                     if (key_fn(r) or "UNKNOWN") == g["group"]
                 ]
-                g_base = matched_base_rate(g_anchors, hits_by_t)
+                g_base = matched_base_rate(g_anchors, hits_by_t, by_month=True)
                 g_lift = _fmt_pp(g["rate"], g_base["rate"])
-                log(f"  - {g['group']}: {_fmt_ci_span(g)} ｜ 匹配基率 {_fmt_ci_span({'rate': g_base['rate'], 'n': g_base['n_samples'], 'ci': None})}"
+                log(f"  - {g['group']}: {_fmt_ci_span(g)} ｜ 匹配基率(标的×月) {_fmt_ci_span({'rate': g_base['rate'], 'n': g_base['n_samples'], 'ci': None})}"
                     f" ｜ Lift {g_lift}")
                 breakdown_json[key_name].append({
                     "group": g["group"], "confirmed": g["confirmed"], "rejected": g["rejected"],
@@ -615,6 +628,8 @@ def cmd_validate(args) -> int:
             "metric": metric, "direction": direction, "threshold": threshold, "horizon": horizon,
             "episode": ep_summ, "event_level": ev_summ,
             "matched_base_rate": base["rate"], "matched_base_samples": base["n_samples"],
+            "matched_base_rate_by_month": base_month["rate"],
+            "cluster_weekly_ci": cluster.get("ci"), "cluster_weeks": cluster.get("clusters"),
             "longrun_base_rate": base_long["rate"],
             "lift_pp": (ep_summ["rate"] - base["rate"]) * 100.0
             if (ep_summ["rate"] is not None and base["rate"] is not None) else None,
@@ -641,6 +656,31 @@ def cmd_validate(args) -> int:
                 f" ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
         log("  - 早/晚期拆分（A 代理）：")
         for name, v in oos["a_proxy_split"].items():
+            sm = v["summary"]
+            log(f"    - {name}: {_fmt_pct(sm['rate'])} (n={sm['n']}) ｜ 基率 {_fmt_pct(v['matched_base_rate'])}"
+                f" ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
+        log("")
+
+    if getattr(args, "repriced_replay", None):
+        rp = setup_a_repriced_oos(args.repriced_replay)
+        report["oos_a_repriced"] = rp
+        log("## Setup A — 重定价长历史回放（SPY/QQQ，实盘同口径 primary flip，含 below_flip）")
+        log(f"- 样本：{rp['source_rows']} 行；区间 {rp['date_range'][0]} ~ {rp['date_range'][1]}；{rp['note']}")
+        log(f"- 位置分布：{rp.get('location_counts')}")
+        for key, v in rp["variants"].items():
+            sm = v["summary"]
+            ci_txt = ""
+            if sm["ci"]:
+                ci_txt = f" 95% CI {sm['ci'][0]*100:.1f}%-{sm['ci'][1]*100:.1f}%"
+            log(f"- {v['label']}: {_fmt_pct(sm['rate'])} (n={sm['n']}){ci_txt}"
+                f" ｜ 同层匹配基率 {_fmt_pct(v['matched_base_rate'])} ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
+        log("  - 分期（A 全规则代理）：")
+        for name, v in rp["a_proxy_by_period"].items():
+            sm = v["summary"]
+            log(f"    - {name}: {_fmt_pct(sm['rate'])} (n={sm['n']}) ｜ 基率 {_fmt_pct(v['matched_base_rate'])}"
+                f" ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
+        log("  - 早/晚期拆分（A 全规则代理）：")
+        for name, v in rp["a_proxy_split"].items():
             sm = v["summary"]
             log(f"    - {name}: {_fmt_pct(sm['rate'])} (n={sm['n']}) ｜ 基率 {_fmt_pct(v['matched_base_rate'])}"
                 f" ｜ Lift {_fmt_pp(sm['rate'], v['matched_base_rate'])}")
@@ -804,7 +844,8 @@ def _setup_status(snapshot: dict, store: EventStore, config_root: Path, threshol
     detector = SetupDetector(str(config_root))
     events, _ = detector.detect(snapshot)
     model = store.read_model(verify=False)
-    eps = EpisodeClusterer(store).cluster(model["events"])
+    cal = trading_calendar_from_closes(store.root) or None
+    eps = EpisodeClusterer(store).cluster(model["events"], trading_days=cal)
     if not events:
         return {"triggered": False, "display": "今日无 Setup 触发（机械检查全部 Setup）"}
     ev = events[0]
@@ -813,6 +854,18 @@ def _setup_status(snapshot: dict, store: EventStore, config_root: Path, threshol
     n = sum(1 for e in s_eps if e.get("representative_outcome") in ("CONFIRMED", "REJECTED"))
     qual = qualification(n_episodes=n, n_regimes=0, oos_lift_pp=None, ci_lower=None,
                          oos_available=False, thresholds=thresholds)
+    # 日报验证卡：独立 Episode 命中率 / 同标的×月基率 / Lift / CI / 证据标签
+    card = None
+    try:
+        pt = ev.get("primary_target") or {}
+        metric = pt.get("metric")
+        if metric:
+            card = setup_validation_card(
+                eps, store.root, sid, metric, pt.get("direction"),
+                float(pt.get("threshold")), parse_horizon(pt.get("horizon", "3D")),
+            )
+    except Exception:  # noqa: BLE001  验证卡失败不影响报告主体
+        card = None
     conf = ev.get("confirmation_status", [])
     satisfied = sum(1 for c in conf if c.get("met") is True)
     rejected_c = sum(1 for c in conf if c.get("met") is False)
@@ -839,6 +892,11 @@ def _setup_status(snapshot: dict, store: EventStore, config_root: Path, threshol
         confirmation={"satisfied": satisfied, "required": len(conf)},
         data_ok=True,
     )
+    status_text = gate["display"]
+    core_n = thresholds.get("sample_gates", {}).get("core_n", 20)
+    if (not qual["eligible"] and gate.get("reason_code") == "SAMPLE_INSUFFICIENT"
+            and n >= core_n and qual.get("reasons")):
+        status_text = f"实验中，未达验证资格（N={n}）：" + "；".join(qual["reasons"])
     regime = snapshot.get("regime") or {}
     location = snapshot.get("location") or {}
     pt = ev.get("primary_target") or {}
@@ -864,7 +922,8 @@ def _setup_status(snapshot: dict, store: EventStore, config_root: Path, threshol
             "level": qual["level"],
         },
         "primary_target": pt,
-        "status": gate["display"],
+        "status": status_text,
+        "validation_card": card,
     }
 
 

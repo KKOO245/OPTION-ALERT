@@ -445,6 +445,18 @@ def _setup_block(setup_status: Optional[Dict[str, Any]], vol_env: Optional[Dict[
         lift = q.get("oos_lift_pp")
         lift_txt = f"{fmt(lift, 1)}pp" if lift is not None else "N/A"
         lines.append(f"验证状态: N={q.get('n_episodes', 'N/A')} ｜ OOS Lift {lift_txt} ｜ CI 下界 {fmt(q.get('ci_lower'), 2)}")
+    card = setup_status.get("validation_card")
+    if card and card.get("n"):
+        rate_txt = f"{card['rate']*100:.1f}%" if card.get("rate") is not None else "N/A"
+        ci = card.get("ci") or (None, None)
+        ci_txt = f"（95% CI {ci[0]*100:.1f}%-{ci[1]*100:.1f}%）" if ci[0] is not None else ""
+        base_txt = f"{card['matched_base_rate']*100:.1f}%" if card.get("matched_base_rate") is not None else "N/A"
+        lift = card.get("lift_pp")
+        lift_txt2 = f"{lift:+.1f}pp" if lift is not None else "N/A"
+        lines.append(
+            f"历史验证卡（独立Episode）: 命中率 {rate_txt}{ci_txt} ｜ 同标的×月基率 {base_txt} ｜ 超额 {lift_txt2}"
+        )
+        lines.append(f"证据等级: {card.get('evidence', '观察级')}")
     pt = setup_status.get("primary_target")
     if pt:
         lines.append(f"Target: {pt.get('metric')} {pt.get('direction')} {pt.get('threshold')} — PENDING（evaluation date 待窗口结束）")
