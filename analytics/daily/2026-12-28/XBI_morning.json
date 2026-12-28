@@ -1,39 +1,42 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-28T09:09:05-05:00",
+  "created_at": "2026-12-28T10:21:09-05:00",
   "session": "morning",
   "source": "yfinance",
   "ticker": "XBI",
-  "spot": 156.56,
+  "spot": 156.04,
   "regime": {
     "version": "regimes_v1",
-    "trend": "RANGE",
+    "trend": "DOWN",
     "gamma": "NEGATIVE",
-    "iv_level": "LOW",
+    "iv_level": "NORMAL",
     "age": 1,
     "transition": "SWITCH"
   },
   "location": {
     "price_location": "below_flip",
     "flip_levels": [
-      157.014
+      158.23
     ],
-    "flip_status": "CONDITIONAL",
+    "flip_status": "PRIMARY",
     "flip_candidates": [
-      157.014
+      158.23
     ],
-    "flip_primary": null,
-    "flip_reason": "full_chain_reprice_gate_not_met",
+    "flip_primary": 158.23,
+    "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
-    "spot_vs_primary_flip": null,
+    "spot_vs_primary_flip": {
+      "distance_pct": -1.38,
+      "side": "BELOW"
+    },
     "call_wall": null,
     "put_wall": 150.0,
     "walls_v1": {
       "call": {
         "strike": 170.0,
         "oi": 15280.0,
-        "distance_pct": 8.58,
+        "distance_pct": 8.95,
         "dominance": 2.82,
         "strength": "HIGH",
         "classification": "REMOTE"
@@ -41,7 +44,7 @@
       "put": {
         "strike": 150.0,
         "oi": 8296.0,
-        "distance_pct": -4.19,
+        "distance_pct": -3.87,
         "dominance": 1.05,
         "strength": "HIGH",
         "classification": "WEAK"
@@ -70,8 +73,8 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": -17853204.65,
-      "abs_gex": 17853204.65,
+      "net_gex": -5813675.72,
+      "abs_gex": 5813675.72,
       "n_used": 437,
       "n_skipped": 37,
       "spot_zone": "NEGATIVE"
@@ -80,31 +83,31 @@
       "schema_version": "coverage_v1",
       "total_contracts": 474,
       "iv_valid": {
-        "VALID": 36,
-        "LOW_LIQUIDITY": 401,
+        "VALID": 316,
+        "LOW_LIQUIDITY": 121,
         "INVALID": 37
       },
       "strike_coverage_pct": 92.2,
       "oi_coverage_pct": 100.0,
-      "valid_only_oi_coverage_pct": 2.1,
+      "valid_only_oi_coverage_pct": 60.0,
       "band_oi_coverage_pct": 100.0,
-      "effective_gex_coverage_pct": 50.4
+      "effective_gex_coverage_pct": 96.0
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": -2390785.0,
-      "net_charm": -239839.0,
+      "net_vanna": 4820897.0,
+      "net_charm": 21925643.0,
       "n_used": 437,
       "min_dte": 3,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.00196310546875,
-      "rv_5d": 0.1596,
-      "rv_20d": 0.2264,
-      "ratio_5d": 0.012,
-      "ratio_20d": 0.009
+      "atm_iv_near": 0.3350896569824219,
+      "rv_5d": 0.1554,
+      "rv_20d": 0.2259,
+      "ratio_5d": 2.156,
+      "ratio_20d": 1.484
     },
     "event_overlap": null,
     "confluence": {
@@ -112,7 +115,7 @@
       "levels": [
         {
           "type": "gamma_flip",
-          "price": 157.01
+          "price": 158.23
         },
         {
           "type": "oi",
@@ -129,28 +132,28 @@
     }
   },
   "momentum": {
-    "iv_momentum": -3.714,
-    "iv_momentum_1d": -24.621,
-    "iv_level": "LOW",
-    "iv_rank": 0.2,
-    "skew_momentum": 107.901,
-    "skew": 109.6057947493122,
-    "term_structure_momentum": -0.789,
-    "pc_ratio": 0.333,
+    "iv_momentum": -0.103,
+    "iv_momentum_1d": 8.691,
+    "iv_level": "NORMAL",
+    "iv_rank": 48.2,
+    "skew_momentum": 8.642,
+    "skew": 10.346861861111496,
+    "term_structure_momentum": -0.1133,
+    "pc_ratio": 0.204,
     "pc_oi_ratio": 1.6041386723998925,
     "oi_flow": null,
-    "price_momentum": -0.0037,
+    "price_momentum": -0.007,
     "volume_ratio": null,
-    "atm_iv": 0.00196310546875,
-    "expected_move_pct": 0.0,
-    "term_ratio": 0.2538204773606869
+    "atm_iv": 0.3350896569824219,
+    "expected_move_pct": 2.1308638810561398,
+    "term_ratio": 0.9295103003912341
   },
   "confirmation": {
-    "iv_surge": false,
+    "iv_surge": true,
     "skew_surge": true,
     "volume_surge": null,
     "put_buy_flow": null,
-    "price_break": true
+    "price_break": false
   },
   "price_extreme": null,
   "protection_divergence": null,
@@ -168,16 +171,16 @@
         "put_delta_oi": null,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 2305.0,
-        "put_volume": 767.0,
+        "call_volume": 2092.0,
+        "put_volume": 427.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 157.0,
-        "atm_call_price": 2.13,
-        "atm_put_price": 1.9,
-        "atm_iv": 0.002,
-        "expmove_pct": 2.57,
+        "atm_strike": 156.0,
+        "atm_call_price": 1.94,
+        "atm_put_price": 1.27,
+        "atm_iv": 0.3351,
+        "expmove_pct": 2.06,
         "activity": "N/A",
         "delta_exposure": null,
         "top_delta_oi": [],
@@ -191,7 +194,7 @@
           "fallback_from_remote": {
             "strike": 175.0,
             "oi": 864.0,
-            "distance_pct": 11.78
+            "distance_pct": 12.15
           }
         },
         "put_wall": {
@@ -214,15 +217,15 @@
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 128.0,
-        "put_volume": 748.0,
+        "put_volume": 694.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 157.0,
-        "atm_call_price": 5.0,
-        "atm_put_price": 3.48,
-        "atm_iv": 0.001,
-        "expmove_pct": 5.42,
+        "atm_strike": 156.0,
+        "atm_call_price": 3.44,
+        "atm_put_price": 2.43,
+        "atm_iv": 0.3058,
+        "expmove_pct": 3.76,
         "activity": "N/A",
         "delta_exposure": null,
         "top_delta_oi": [],
@@ -241,7 +244,7 @@
           "fallback_from_remote": {
             "strike": 142.0,
             "oi": 506.0,
-            "distance_pct": -9.3
+            "distance_pct": -9.0
           }
         },
         "delta_available": false,
@@ -258,16 +261,16 @@
         "put_delta_oi": null,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 1624.0,
-        "put_volume": 5091.0,
+        "call_volume": 1269.0,
+        "put_volume": 7749.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 157.0,
-        "atm_call_price": 4.33,
-        "atm_put_price": 3.65,
-        "atm_iv": 0.001,
-        "expmove_pct": 5.1,
+        "atm_strike": 156.0,
+        "atm_call_price": 5.66,
+        "atm_put_price": 3.78,
+        "atm_iv": 0.3241,
+        "expmove_pct": 6.05,
         "activity": "N/A",
         "delta_exposure": null,
         "top_delta_oi": [],
@@ -281,7 +284,7 @@
           "fallback_from_remote": {
             "strike": 170.0,
             "oi": 14986.0,
-            "distance_pct": 8.58
+            "distance_pct": 8.95
           }
         },
         "put_wall": {
@@ -291,7 +294,7 @@
           "fallback_from_remote": {
             "strike": 75.0,
             "oi": 7918.0,
-            "distance_pct": -52.1
+            "distance_pct": -51.94
           }
         },
         "delta_available": false,
@@ -308,16 +311,16 @@
         "put_delta_oi": null,
         "call_new_oi": 0,
         "put_new_oi": 0,
-        "call_volume": 121.0,
-        "put_volume": 127.0,
+        "call_volume": 125.0,
+        "put_volume": 125.0,
         "missing_oi_contracts": 0,
         "has_prev": true,
         "new_listing": false,
-        "atm_strike": 157.0,
-        "atm_call_price": 5.47,
-        "atm_put_price": 4.3,
-        "atm_iv": 0.0005,
-        "expmove_pct": 6.24,
+        "atm_strike": 156.0,
+        "atm_call_price": null,
+        "atm_put_price": 4.65,
+        "atm_iv": 0.3214,
+        "expmove_pct": null,
         "activity": "N/A",
         "delta_exposure": null,
         "top_delta_oi": [],
@@ -349,15 +352,15 @@
     "spy_return": null,
     "qqq_return": null,
     "sector_relative": null,
-    "vix": 17.020000457763672,
+    "vix": 16.6299991607666,
     "vol_environment": {
       "vix": {
-        "value": 17.020000457763672,
-        "timestamp": "2026-12-28T09:09:05-05:00",
+        "value": 16.6299991607666,
+        "timestamp": "2026-12-28T10:21:09-05:00",
         "basis": "intraday",
         "prior_close": 14.819999694824219,
-        "change_1d_pct": 14.84,
-        "change_5d_pct": -2.13
+        "change_1d_pct": 12.21,
+        "change_5d_pct": -4.37
       },
       "regime": {
         "label": "NORMAL",
@@ -365,10 +368,10 @@
         "classification_type": "descriptive",
         "calibration_status": "uncalibrated",
         "inputs": {
-          "vix_level": 17.020000457763672,
-          "vix_1d_pct": 14.84,
-          "vix_5d_pct": -2.13,
-          "vix_percentile_20d": 15.0,
+          "vix_level": 16.6299991607666,
+          "vix_1d_pct": 12.21,
+          "vix_5d_pct": -4.37,
+          "vix_percentile_20d": 10.0,
           "vix_term_structure": null
         },
         "evidence_completeness": "partial",
@@ -385,9 +388,9 @@
         "display": false
       }
     },
-    "day_high": 158.52999877929688,
-    "day_low": 156.5,
-    "day_open": 157.47999572753906,
+    "day_high": 157.2100067138672,
+    "day_low": 155.72999572753906,
+    "day_open": 156.38499450683594,
     "max_pain": 158.0,
     "max_pain_monthly": 155.0,
     "notes": null
@@ -409,7 +412,7 @@
   "data_source": "YAHOO",
   "data_doc_ts": "2026-11-26 01:05:09",
   "data_stale": true,
-  "data_stale_reason": "CBOE 期权链文档落后行情 781 小时（文档 2026-11-26 01:05）",
+  "data_stale_reason": "CBOE 期权链文档落后行情 782 小时（文档 2026-11-26 01:05）",
   "delta_policy": {
     "policy": "gap",
     "gap_days": 2,
@@ -417,5 +420,5 @@
     "note": "上次可用快照为 2026-12-24，中间缺 1 个交易日；ΔOI 是 2 天累计值而非日环比，不出数"
   },
   "data_as_of": "2026-11-26",
-  "snapshot_hash": "c08bac286d3ee3548c680bdc8d9d5bda35d706faba0c0c75fd11ca80e440a410"
+  "snapshot_hash": "a7326bd2f1814f5b5b0abffeaca22ab484e956146d3d813b4e92c63bafeb7b4e"
 }
