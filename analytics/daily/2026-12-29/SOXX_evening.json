@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-29T16:40:42-05:00",
+  "created_at": "2026-12-29T21:01:00-05:00",
   "session": "evening",
   "source": "yfinance",
   "ticker": "SOXX",
@@ -68,19 +68,19 @@
     "gex": {
       "net_gex": NaN,
       "abs_gex": NaN,
-      "n_used": 868,
-      "n_skipped": 156,
+      "n_used": 871,
+      "n_skipped": 153,
       "spot_zone": "ZERO"
     },
     "coverage": {
       "schema_version": "coverage_v1",
       "total_contracts": 1024,
       "iv_valid": {
-        "VALID": 470,
+        "VALID": 473,
         "LOW_LIQUIDITY": 398,
-        "INVALID": 156
+        "INVALID": 153
       },
-      "strike_coverage_pct": 84.8,
+      "strike_coverage_pct": 85.1,
       "oi_coverage_pct": null,
       "valid_only_oi_coverage_pct": null,
       "band_oi_coverage_pct": null,
@@ -90,17 +90,17 @@
       "schema_version": "second_order_v1",
       "net_vanna": NaN,
       "net_charm": NaN,
-      "n_used": 868,
-      "min_dte": 2,
+      "n_used": 871,
+      "min_dte": 1,
       "vanna_gate": true,
       "charm_gate": true
     },
     "iv_rv": {
-      "atm_iv_near": 0.38501591552734377,
+      "atm_iv_near": 0.47168497070312504,
       "rv_5d": 0.3464,
       "rv_20d": 0.6762,
-      "ratio_5d": 1.112,
-      "ratio_20d": 0.569
+      "ratio_5d": 1.362,
+      "ratio_20d": 0.698
     },
     "event_overlap": null,
     "confluence": {
@@ -129,24 +129,24 @@
     }
   },
   "momentum": {
-    "iv_momentum": -0.116,
-    "iv_momentum_1d": -5.92,
+    "iv_momentum": 0.384,
+    "iv_momentum_1d": 2.747,
     "iv_level": "NORMAL",
-    "iv_rank": 58.4,
-    "skew_momentum": -3.474,
-    "skew": 2.91881461789657,
-    "term_structure_momentum": 0.159,
+    "iv_rank": 75.3,
+    "skew_momentum": -6.474,
+    "skew": -0.08125947435326797,
+    "term_structure_momentum": -0.0571,
     "pc_ratio": 0.622,
     "pc_oi_ratio": 0.9131677291712464,
-    "oi_flow": null,
+    "oi_flow": "put_building",
     "price_momentum": -0.0083,
     "volume_ratio": null,
-    "atm_iv": 0.38501591552734377,
+    "atm_iv": 0.47168497070312504,
     "expected_move_pct": 2.589840657559287,
-    "term_ratio": 1.2655289307712327
+    "term_ratio": 1.0494295938631413
   },
   "confirmation": {
-    "iv_surge": false,
+    "iv_surge": true,
     "skew_surge": false,
     "volume_surge": null,
     "put_buy_flow": null,
@@ -162,10 +162,10 @@
         "dte": 2,
         "call_oi": 22745.0,
         "put_oi": 20770.0,
-        "call_oi_prev": 20199.0,
-        "put_oi_prev": 16586.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 22432.0,
+        "put_oi_prev": 20807.0,
+        "call_delta_oi": 313.0,
+        "put_delta_oi": -37.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 3321.0,
@@ -176,11 +176,51 @@
         "atm_strike": 140.0,
         "atm_call_price": 1.85,
         "atm_put_price": 1.91,
-        "atm_iv": 0.385,
+        "atm_iv": 0.4717,
         "expmove_pct": 2.69,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "MEDIUM",
+        "delta_exposure": 15601.0,
+        "top_delta_oi": [
+          {
+            "strike": 139.0,
+            "type": "call",
+            "delta_oi": 167,
+            "last_price": 2.35,
+            "notional": 39245.0,
+            "relevance": "OK",
+            "distance_pct": -0.7,
+            "volume": 207.0,
+            "magnitude": "HIGH",
+            "r1": 80.68,
+            "contract_symbol": "SOXX261231C00139000"
+          },
+          {
+            "strike": 143.0,
+            "type": "call",
+            "delta_oi": 105,
+            "last_price": 0.7,
+            "notional": 7350.0,
+            "relevance": "OK",
+            "distance_pct": 2.2,
+            "volume": 178.0,
+            "magnitude": "HIGH",
+            "r1": 58.99,
+            "contract_symbol": "SOXX261231C00143000"
+          },
+          {
+            "strike": 141.0,
+            "type": "call",
+            "delta_oi": 41,
+            "last_price": 1.39,
+            "notional": 5698.999999999999,
+            "relevance": "OK",
+            "distance_pct": 0.7,
+            "volume": 188.0,
+            "magnitude": "MEDIUM",
+            "r1": 21.81,
+            "contract_symbol": "SOXX261231C00141000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 140.0,
@@ -199,18 +239,18 @@
             "distance_pct": -10.7
           }
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2027-01-08",
         "dte": 10,
         "call_oi": 6928.0,
         "put_oi": 21318.0,
-        "call_oi_prev": 4709.0,
-        "put_oi_prev": 17852.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 6522.0,
+        "put_oi_prev": 21051.0,
+        "call_delta_oi": 406.0,
+        "put_delta_oi": 267.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 1463.0,
@@ -221,11 +261,51 @@
         "atm_strike": 140.0,
         "atm_call_price": 3.8,
         "atm_put_price": 3.91,
-        "atm_iv": 0.4332,
+        "atm_iv": 0.4545,
         "expmove_pct": 5.51,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "HIGH",
+        "delta_exposure": 3042.0,
+        "top_delta_oi": [
+          {
+            "strike": 153.0,
+            "type": "call",
+            "delta_oi": 216,
+            "last_price": 0.45,
+            "notional": 9720.0,
+            "relevance": "OK",
+            "distance_pct": 9.3,
+            "volume": 235.0,
+            "magnitude": "HIGH",
+            "r1": 91.91,
+            "contract_symbol": "SOXX270108C00153000"
+          },
+          {
+            "strike": 120.0,
+            "type": "put",
+            "delta_oi": 101,
+            "last_price": 0.2,
+            "notional": 2020.0000000000002,
+            "relevance": "LOW",
+            "distance_pct": -14.3,
+            "volume": 29.0,
+            "magnitude": "LOW",
+            "r1": null,
+            "contract_symbol": "SOXX270108P00120000"
+          },
+          {
+            "strike": 115.0,
+            "type": "put",
+            "delta_oi": 88,
+            "last_price": 0.13,
+            "notional": 1144.0000000000002,
+            "relevance": "LOW",
+            "distance_pct": -17.8,
+            "volume": 36.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
+            "contract_symbol": "SOXX270108P00115000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 140.0,
@@ -249,18 +329,18 @@
             "distance_pct": -14.27
           }
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2027-01-15",
         "dte": 17,
         "call_oi": 595280.0,
-        "put_oi": 399914.0,
-        "call_oi_prev": 546266.0,
-        "put_oi_prev": 376981.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "put_oi": 399922.0,
+        "call_oi_prev": 595092.0,
+        "put_oi_prev": 399454.0,
+        "call_delta_oi": 188.0,
+        "put_delta_oi": 468.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 8630.0,
@@ -271,11 +351,51 @@
         "atm_strike": 140.0,
         "atm_call_price": 5.6,
         "atm_put_price": 5.5,
-        "atm_iv": 0.4638,
+        "atm_iv": 0.4773,
         "expmove_pct": 7.93,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "LOW",
+        "delta_exposure": -11467.0,
+        "top_delta_oi": [
+          {
+            "strike": 135.0,
+            "type": "put",
+            "delta_oi": 378,
+            "last_price": 3.5,
+            "notional": 132300.0,
+            "relevance": "OK",
+            "distance_pct": -3.6,
+            "volume": 1267.0,
+            "magnitude": "MEDIUM",
+            "r1": 29.83,
+            "contract_symbol": "SOXX270115P00135000"
+          },
+          {
+            "strike": 155.0,
+            "type": "call",
+            "delta_oi": 161,
+            "last_price": 0.9,
+            "notional": 14490.0,
+            "relevance": "LOW",
+            "distance_pct": 10.7,
+            "volume": 184.0,
+            "magnitude": "MEDIUM",
+            "r1": 87.5,
+            "contract_symbol": "SOXX270115C00155000"
+          },
+          {
+            "strike": 121.67,
+            "type": "put",
+            "delta_oi": 79,
+            "last_price": 0.73,
+            "notional": 5767.0,
+            "relevance": "LOW",
+            "distance_pct": -13.1,
+            "volume": 200.0,
+            "magnitude": "MEDIUM",
+            "r1": 39.5,
+            "contract_symbol": "SOXX270115P00121670"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 150.0,
@@ -294,18 +414,18 @@
           "oi": 32319.0,
           "class": "WEAK"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2027-01-22",
         "dte": 24,
         "call_oi": 2907.0,
         "put_oi": 5744.0,
-        "call_oi_prev": 2442.0,
-        "put_oi_prev": 4986.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 2802.0,
+        "put_oi_prev": 5745.0,
+        "call_delta_oi": 105.0,
+        "put_delta_oi": -1.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 291.0,
@@ -316,11 +436,51 @@
         "atm_strike": 140.0,
         "atm_call_price": 6.25,
         "atm_put_price": 6.2,
-        "atm_iv": 0.4655,
+        "atm_iv": 0.4751,
         "expmove_pct": 8.89,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "MEDIUM",
+        "delta_exposure": 4004.0,
+        "top_delta_oi": [
+          {
+            "strike": 145.0,
+            "type": "call",
+            "delta_oi": 70,
+            "last_price": 4.22,
+            "notional": 29539.999999999996,
+            "relevance": "OK",
+            "distance_pct": 3.6,
+            "volume": 21.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
+            "contract_symbol": "SOXX270122C00145000"
+          },
+          {
+            "strike": 150.0,
+            "type": "call",
+            "delta_oi": 32,
+            "last_price": 2.65,
+            "notional": 8480.0,
+            "relevance": "OK",
+            "distance_pct": 7.2,
+            "volume": 56.0,
+            "magnitude": "MEDIUM",
+            "r1": 57.14,
+            "contract_symbol": "SOXX270122C00150000"
+          },
+          {
+            "strike": 155.0,
+            "type": "call",
+            "delta_oi": 7,
+            "last_price": 1.5,
+            "notional": 1050.0,
+            "relevance": "LOW",
+            "distance_pct": 10.7,
+            "volume": 3.0,
+            "magnitude": "LOW",
+            "r1": null,
+            "contract_symbol": "SOXX270122C00155000"
+          }
+        ],
         "roll_candidates": [],
         "significant": [],
         "max_pain": 138.0,
@@ -330,15 +490,15 @@
           "class": "WEAK"
         },
         "put_wall": null,
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       }
     ],
     "delta_policy": {
-      "policy": "gap",
-      "confidence": "NONE",
-      "gap_days": 3,
-      "note": "上次可用快照为 2026-12-24，中间缺 2 个交易日；ΔOI 是 3 天累计值而非日环比，不出数"
+      "policy": "same_source",
+      "confidence": "HIGH",
+      "gap_days": 1,
+      "note": "同源、隔 1 个交易日"
     }
   },
   "context": {
@@ -349,7 +509,7 @@
     "vol_environment": {
       "vix": {
         "value": 15.550000190734863,
-        "timestamp": "2026-12-29T16:40:42-05:00",
+        "timestamp": "2026-12-29T21:01:00-05:00",
         "basis": "close",
         "prior_close": 15.430000305175781,
         "change_1d_pct": 0.78,
@@ -396,7 +556,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.flip_levels": "NO_CROSS",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
@@ -406,13 +565,13 @@
   "data_source": "YAHOO",
   "data_doc_ts": "2026-12-24 01:04:47",
   "data_stale": true,
-  "data_stale_reason": "CBOE 期权链文档落后行情 141 小时（文档 2026-12-24 01:04）",
+  "data_stale_reason": "CBOE 期权链文档落后行情 144 小时（文档 2026-12-24 01:04）",
   "delta_policy": {
-    "policy": "gap",
-    "gap_days": 3,
-    "confidence": "NONE",
-    "note": "上次可用快照为 2026-12-24，中间缺 2 个交易日；ΔOI 是 3 天累计值而非日环比，不出数"
+    "policy": "same_source",
+    "gap_days": 1,
+    "confidence": "HIGH",
+    "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-12-24",
-  "snapshot_hash": "d8ac65d00eda681a6c752d148b133253ae8c7eda5b50a546ee4727f8beeceeb3"
+  "snapshot_hash": "8901a94f6762a68d4779f6f91e906789ca27cb8f15a3036c67055161c87e820c"
 }

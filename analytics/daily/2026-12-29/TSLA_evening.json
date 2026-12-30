@@ -1,7 +1,7 @@
 {
   "schema_version": "snapshot_v1",
   "data_version": "snapshot_v1",
-  "created_at": "2026-12-29T16:40:42-05:00",
+  "created_at": "2026-12-29T21:01:00-05:00",
   "session": "evening",
   "source": "cboe",
   "ticker": "TSLA",
@@ -17,17 +17,17 @@
   "location": {
     "price_location": "above_flip",
     "flip_levels": [
-      378.191
+      379.5827
     ],
     "flip_status": "PRIMARY",
     "flip_candidates": [
-      378.191
+      379.5827
     ],
-    "flip_primary": 378.191,
+    "flip_primary": 379.5827,
     "flip_reason": "full_chain_reprice_gate_pass",
     "flip_source": "full_chain",
     "spot_vs_primary_flip": {
-      "distance_pct": 1.6,
+      "distance_pct": 1.23,
       "side": "ABOVE"
     },
     "call_wall": null,
@@ -73,8 +73,8 @@
   "p3": {
     "schema_version": "p3_collect_v1",
     "gex": {
-      "net_gex": 58449382.94,
-      "abs_gex": 58449382.94,
+      "net_gex": 45416578.57,
+      "abs_gex": 45416578.57,
       "n_used": 1284,
       "n_skipped": 1538,
       "spot_zone": "POSITIVE"
@@ -95,8 +95,8 @@
     },
     "second_order": {
       "schema_version": "second_order_v1",
-      "net_vanna": 21881969.0,
-      "net_charm": 342797960.0,
+      "net_vanna": 18910774.0,
+      "net_charm": 331612874.0,
       "n_used": 1284,
       "min_dte": 1,
       "vanna_gate": true,
@@ -115,7 +115,7 @@
       "levels": [
         {
           "type": "gamma_flip",
-          "price": 378.19
+          "price": 379.58
         },
         {
           "type": "oi",
@@ -141,7 +141,7 @@
     "term_structure_momentum": -0.1239,
     "pc_ratio": 0.549,
     "pc_oi_ratio": 0.7391873401154143,
-    "oi_flow": null,
+    "oi_flow": "call_building",
     "price_momentum": -0.0003,
     "volume_ratio": null,
     "atm_iv": 0.3302,
@@ -165,10 +165,10 @@
         "dte": 1,
         "call_oi": 33618.0,
         "put_oi": 24850.0,
-        "call_oi_prev": 15644.0,
-        "put_oi_prev": 10382.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 19283.0,
+        "put_oi_prev": 13270.0,
+        "call_delta_oi": 14335.0,
+        "put_delta_oi": 11580.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 295541.0,
@@ -181,10 +181,59 @@
         "atm_put_price": 3.1,
         "atm_iv": 0.3302,
         "expmove_pct": 1.39,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
-        "roll_candidates": [],
+        "activity": "HIGH",
+        "delta_exposure": 381690.0,
+        "top_delta_oi": [
+          {
+            "strike": 400.0,
+            "type": "put",
+            "delta_oi": -2391,
+            "last_price": 15.65,
+            "notional": -3741915.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 104.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "TSLA261230P00400000"
+          },
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 2295,
+            "last_price": 0.06,
+            "notional": 13769.999999999998,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 28595.0,
+            "magnitude": "HIGH",
+            "r1": 8.03,
+            "contract_symbol": "TSLA261230C00400000"
+          },
+          {
+            "strike": 382.5,
+            "type": "put",
+            "delta_oi": 2111,
+            "last_price": 1.94,
+            "notional": 409533.99999999994,
+            "relevance": "OK",
+            "distance_pct": -0.5,
+            "volume": 23998.0,
+            "magnitude": "HIGH",
+            "r1": 8.8,
+            "contract_symbol": "TSLA261230P00382500"
+          }
+        ],
+        "roll_candidates": [
+          {
+            "type": "put",
+            "from_strike": 400.0,
+            "to_strike": 382.5,
+            "from_delta_oi": -2391,
+            "to_delta_oi": 2111,
+            "confidence": "MEDIUM"
+          }
+        ],
         "significant": [],
         "max_pain": 385.0,
         "call_wall": {
@@ -197,18 +246,18 @@
           "oi": 2348.0,
           "class": "WEAK"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2026-12-31",
         "dte": 2,
         "call_oi": 162870.0,
         "put_oi": 177277.0,
-        "call_oi_prev": 119777.0,
-        "put_oi_prev": 95991.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 146610.0,
+        "put_oi_prev": 164405.0,
+        "call_delta_oi": 16260.0,
+        "put_delta_oi": 12872.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 87554.0,
@@ -221,11 +270,82 @@
         "atm_put_price": 0.0,
         "atm_iv": 0.3513,
         "expmove_pct": 0.0,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
-        "roll_candidates": [],
-        "significant": [],
+        "activity": "HIGH",
+        "delta_exposure": 294152.0,
+        "top_delta_oi": [
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 8347,
+            "last_price": 0.32,
+            "notional": 267104.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 21405.0,
+            "magnitude": "HIGH",
+            "r1": 39.0,
+            "contract_symbol": "TSLA261231C00400000"
+          },
+          {
+            "strike": 405.0,
+            "type": "call",
+            "delta_oi": 2976,
+            "last_price": 0.13,
+            "notional": 38688.0,
+            "relevance": "OK",
+            "distance_pct": 5.4,
+            "volume": 4784.0,
+            "magnitude": "HIGH",
+            "r1": 62.21,
+            "contract_symbol": "TSLA261231C00405000"
+          },
+          {
+            "strike": 355.0,
+            "type": "put",
+            "delta_oi": 1944,
+            "last_price": 0.1,
+            "notional": 19440.0,
+            "relevance": "OK",
+            "distance_pct": -7.6,
+            "volume": 288.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "TSLA261231P00355000"
+          }
+        ],
+        "roll_candidates": [
+          {
+            "type": "call",
+            "from_strike": 420.0,
+            "to_strike": 405.0,
+            "from_delta_oi": -1383,
+            "to_delta_oi": 2976,
+            "confidence": "MEDIUM"
+          },
+          {
+            "type": "put",
+            "from_strike": 420.0,
+            "to_strike": 355.0,
+            "from_delta_oi": -1022,
+            "to_delta_oi": 1944,
+            "confidence": "LOW"
+          }
+        ],
+        "significant": [
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 8347,
+            "last_price": 0.32,
+            "notional": 267104.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 21405.0,
+            "magnitude": "HIGH",
+            "r1": 39.0,
+            "contract_symbol": "TSLA261231C00400000"
+          }
+        ],
         "max_pain": 385.0,
         "call_wall": {
           "strike": 400.0,
@@ -233,18 +353,18 @@
           "class": "WEAK"
         },
         "put_wall": null,
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2027-01-04",
         "dte": 6,
         "call_oi": 19527.0,
         "put_oi": 21142.0,
-        "call_oi_prev": 5963.0,
-        "put_oi_prev": 14044.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 12717.0,
+        "put_oi_prev": 15310.0,
+        "call_delta_oi": 6810.0,
+        "put_delta_oi": 5832.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 18208.0,
@@ -257,11 +377,65 @@
         "atm_put_price": 6.6,
         "atm_iv": 0.3205,
         "expmove_pct": 3.29,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "HIGH",
+        "delta_exposure": 83315.0,
+        "top_delta_oi": [
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 2333,
+            "last_price": 1.38,
+            "notional": 321954.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 5512.0,
+            "magnitude": "HIGH",
+            "r1": 42.33,
+            "contract_symbol": "TSLA270104C00400000"
+          },
+          {
+            "strike": 347.5,
+            "type": "put",
+            "delta_oi": 1735,
+            "last_price": 0.22,
+            "notional": 38170.0,
+            "relevance": "OK",
+            "distance_pct": -9.6,
+            "volume": 9.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "TSLA270104P00347500"
+          },
+          {
+            "strike": 320.0,
+            "type": "put",
+            "delta_oi": 1509,
+            "last_price": 0.07,
+            "notional": 10563.000000000002,
+            "relevance": "LOW",
+            "distance_pct": -16.7,
+            "volume": 2.0,
+            "magnitude": "HIGH",
+            "r1": null,
+            "contract_symbol": "TSLA270104P00320000"
+          }
+        ],
         "roll_candidates": [],
-        "significant": [],
+        "significant": [
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 2333,
+            "last_price": 1.38,
+            "notional": 321954.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 5512.0,
+            "magnitude": "HIGH",
+            "r1": 42.33,
+            "contract_symbol": "TSLA270104C00400000"
+          }
+        ],
         "max_pain": 385.0,
         "call_wall": {
           "strike": 395.0,
@@ -278,18 +452,18 @@
             "distance_pct": -34.94
           }
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       },
       {
         "expiration": "2027-01-06",
         "dte": 8,
         "call_oi": 5615.0,
         "put_oi": 1428.0,
-        "call_oi_prev": 1309.0,
-        "put_oi_prev": 542.0,
-        "call_delta_oi": null,
-        "put_delta_oi": null,
+        "call_oi_prev": 3876.0,
+        "put_oi_prev": 925.0,
+        "call_delta_oi": 1739.0,
+        "put_delta_oi": 503.0,
         "call_new_oi": 0,
         "put_new_oi": 0,
         "call_volume": 4804.0,
@@ -302,11 +476,65 @@
         "atm_put_price": 8.25,
         "atm_iv": 0.3513,
         "expmove_pct": 4.13,
-        "activity": "N/A",
-        "delta_exposure": null,
-        "top_delta_oi": [],
+        "activity": "HIGH",
+        "delta_exposure": 30360.0,
+        "top_delta_oi": [
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 381,
+            "last_price": 2.52,
+            "notional": 96012.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 1433.0,
+            "magnitude": "HIGH",
+            "r1": 26.59,
+            "contract_symbol": "TSLA270106C00400000"
+          },
+          {
+            "strike": 410.0,
+            "type": "call",
+            "delta_oi": 183,
+            "last_price": 0.98,
+            "notional": 17934.0,
+            "relevance": "OK",
+            "distance_pct": 6.7,
+            "volume": 1199.0,
+            "magnitude": "HIGH",
+            "r1": 15.26,
+            "contract_symbol": "TSLA270106C00410000"
+          },
+          {
+            "strike": 330.0,
+            "type": "put",
+            "delta_oi": 107,
+            "last_price": 0.21,
+            "notional": 2247.0,
+            "relevance": "LOW",
+            "distance_pct": -14.1,
+            "volume": 4.0,
+            "magnitude": "MEDIUM",
+            "r1": null,
+            "contract_symbol": "TSLA270106P00330000"
+          }
+        ],
         "roll_candidates": [],
-        "significant": [],
+        "significant": [
+          {
+            "strike": 400.0,
+            "type": "call",
+            "delta_oi": 381,
+            "last_price": 2.52,
+            "notional": 96012.0,
+            "relevance": "OK",
+            "distance_pct": 4.1,
+            "volume": 1433.0,
+            "magnitude": "HIGH",
+            "r1": 26.59,
+            "contract_symbol": "TSLA270106C00400000"
+          }
+        ],
         "max_pain": 380.0,
         "call_wall": {
           "strike": 400.0,
@@ -318,15 +546,15 @@
           "oi": 150.0,
           "class": "WEAK"
         },
-        "delta_available": false,
-        "delta_confidence": "NONE"
+        "delta_available": true,
+        "delta_confidence": "HIGH"
       }
     ],
     "delta_policy": {
-      "policy": "gap",
-      "confidence": "NONE",
-      "gap_days": 3,
-      "note": "上次可用快照为 2026-12-24，中间缺 2 个交易日；ΔOI 是 3 天累计值而非日环比，不出数"
+      "policy": "same_source",
+      "confidence": "HIGH",
+      "gap_days": 1,
+      "note": "同源、隔 1 个交易日"
     }
   },
   "context": {
@@ -337,7 +565,7 @@
     "vol_environment": {
       "vix": {
         "value": 15.550000190734863,
-        "timestamp": "2026-12-29T16:40:42-05:00",
+        "timestamp": "2026-12-29T21:01:00-05:00",
         "basis": "close",
         "prior_close": 15.430000305175781,
         "change_1d_pct": 0.78,
@@ -384,7 +612,6 @@
   },
   "data_sufficiency": {
     "momentum.volume_ratio": "INSUFFICIENT_DATA",
-    "momentum.oi_flow": "INSUFFICIENT_DATA",
     "location.call_wall": "INSUFFICIENT_DATA",
     "location.put_wall": "INSUFFICIENT_DATA",
     "confirmation.volume_surge": "INSUFFICIENT_DATA",
@@ -392,15 +619,15 @@
   },
   "zero_dte": null,
   "data_source": "CBOE",
-  "data_doc_ts": "2026-12-29 21:40:37",
+  "data_doc_ts": "2026-12-30 01:04:45",
   "data_stale": false,
   "data_stale_reason": "",
   "delta_policy": {
-    "policy": "gap",
-    "gap_days": 3,
-    "confidence": "NONE",
-    "note": "上次可用快照为 2026-12-24，中间缺 2 个交易日；ΔOI 是 3 天累计值而非日环比，不出数"
+    "policy": "same_source",
+    "gap_days": 1,
+    "confidence": "HIGH",
+    "note": "同源、隔 1 个交易日"
   },
   "data_as_of": "2026-12-29",
-  "snapshot_hash": "cdc8321a0281cf0b18f93f2937002291e102bb238f6afe61fc65b02f2b32849d"
+  "snapshot_hash": "7e52b50e946f1583bcc58719e07495d90f7ddf04fe2dc261ff2427cc30e06c3b"
 }
