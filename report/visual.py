@@ -61,6 +61,49 @@ def _asof(snap: Dict[str, Any]) -> str:
     return str(snap.get("created_at") or "")
 
 
+# 彩票/噪音显示过滤阈值（候选，未验证；只影响页面标注，不改变快照原始字段）
+LOTTERY_PREMIUM = 0.05     # 权利金 < $0.05 视为低权利金彩票
+LOW_VOLUME = 100.0         # 成交量 < 100 张视为极低量/噪音
+
+
+def _strike_stats(chain_stats: Optional[Dict[str, Any]], strike: Any, side: str) -> Optional[Dict[str, Any]]:
+    if not chain_stats:
+        return None
+    s = num(strike)
+    if s is None:
+        return None
+    return (chain_stats.get("strikes") or {}).get(f"{s:.4f}|{str(side).lower()}")
+
+
+def _contract_stats(chain_stats: Optional[Dict[str, Any]], exp: Any, strike: Any, side: str) -> Optional[Dict[str, Any]]:
+    if not chain_stats:
+        return None
+    s = num(strike)
+    if s is None:
+        return None
+    return (chain_stats.get("contracts") or {}).get(f"{str(exp)[:10]}|{s:.4f}|{str(side).lower()}")
+
+
+def _lottery_reasons(premium: Optional[float], volume: Optional[float]) -> List[str]:
+    """返回彩票/噪音原因列表；空列表 = 未触发（或无数据）。"""
+    reasons: List[str] = []
+    p = num(premium)
+    v = num(volume)
+    if p is not None and p < LOTTERY_PREMIUM:
+        reasons.append(f"权利金 ${p:.2f} < $0.05")
+    if v is not None and v < LOW_VOLUME:
+        reasons.append(f"成交 {v:,.0f} 张 < 100")
+    return reasons
+
+
+def _vol_premium_txt(volume: Optional[float], premium: Optional[float]) -> str:
+    v = num(volume)
+    p = num(premium)
+    v_txt = f"成交 {v:,.0f}" if v is not None else "成交 N/A"
+    p_txt = f"权利金 ${p:.2f}" if p is not None else "权利金 N/A"
+    return f"{v_txt} · {p_txt}"
+
+
 def _short_ts(snap: Dict[str, Any]) -> str:
     ts = _asof(snap)
     return ts.replace("T", " ")[:16]
@@ -246,7 +289,7 @@ def _compare_section(snap: Dict[str, Any], trail: List[Dict[str, Any]]) -> str:
 
 # ---------------------------------------------------------------- structure ladder
 
-def structure_svg(snap: Dict[str, Any]) -> str:
+def structure_svg(snap: Dict[str, Any], chain_stats: Optional[Dict[str, Any]] = None) -> str:
     spot = num(snap.get("spot")) or 0.0
     loc = snap.get("location") or {}
     exps = ((snap.get("forward") or {}).get("expirations") or [])
@@ -401,25 +444,36 @@ def structure_svg(snap: Dict[str, Any]) -> str:
         em = emx(lv["p"])
         em_txt = f" · {em:+.1f}×EM" if em is not None else ""
         conf_txt = " · 汇合" if is_conf(lv["p"]) else ""
+        extra = ""
+        if lv["kind"] in ("call", "put"):
+            st = _strike_stats(chain_stats, lv["p"], lv["kind"])
+            if st is not None:
+                reasons = _lottery_reasons(st.get("wmid"), st.get("vol"))
+                extra = _vol_premium_txt(st.get("vol"), st.get("wmid")) + "（加权）"
+                if reasons:
+                    extra += " · 彩票/噪音（不计入有效墙位）"
+                near = st.get("near")
+                if near and num(near[3]) is not None and near[3] < LOTTERY_PREMIUM:
+                    extra += f" · 近端 {str(near[0])[5:]} ${near[3]:.3f} 彩票仓"
         if lv["kind"] == "call":
             if lv["strong"]:
                 sub = f"距现价 {pct((lv['p'] / spot_ref - 1) * 100, 2)}{em_txt} · OI {kfmt(lv['oi'])} · {lv['cls']}{conf_txt}"
             else:
                 sub = f"距现价 {pct((lv['p'] / spot_ref - 1) * 100, 2)}{em_txt} · OI {kfmt(lv['oi'])} · 观察{conf_txt}"
-            label_items.append((lv["p"], f"{lv['p']:.0f}  {lv['name']}", sub, colors["call"], lv["strong"]))
+            label_items.append((lv["p"], f"{lv['p']:.0f}  {lv['name']}", sub, colors["call"], lv["strong"], extra))
         elif lv["kind"] == "put":
             sub = f"距现价 {pct((lv['p'] / spot_ref - 1) * 100, 2)}{em_txt} · OI {kfmt(lv['oi'])} · {lv['cls']}"
-            label_items.append((lv["p"], f"{lv['p']:.0f}  {lv['name']}", sub, colors["put"], False))
+            label_items.append((lv["p"], f"{lv['p']:.0f}  {lv['name']}", sub, colors["put"], False, extra))
         elif lv["kind"] == "flip":
             sub = f"决策位 · 距现价 {pct((lv['p'] / spot_ref - 1) * 100, 2)}{em_txt}{conf_txt}"
-            label_items.append((lv["p"], f"{lv['p']:.2f}  {lv['name']}", sub, colors["flip"], True))
+            label_items.append((lv["p"], f"{lv['p']:.2f}  {lv['name']}", sub, colors["flip"], True, ""))
         elif lv["kind"] == "expmove":
             sub = f"{lv['cls']} · 距现价 {pct((lv['p'] / spot_ref - 1) * 100, 2)}{em_txt}"
-            label_items.append((lv["p"], f"{lv['p']:.2f}  {lv['name']}", sub, "#a9b8c8", False))
-    label_items.append((spot, f"{spot:.2f} 现价", f"日内 {num((snap.get('context') or {}).get('day_low'), 0):.2f} – {num((snap.get('context') or {}).get('day_high'), 0):.2f}", "#ffffff", True))
+            label_items.append((lv["p"], f"{lv['p']:.2f}  {lv['name']}", sub, "#a9b8c8", False, ""))
+    label_items.append((spot, f"{spot:.2f} 现价", f"日内 {num((snap.get('context') or {}).get('day_low'), 0):.2f} – {num((snap.get('context') or {}).get('day_high'), 0):.2f}", "#ffffff", True, ""))
 
     label_items.sort(key=lambda t: y(t[0]))
-    gap = 42.0
+    gap = 52.0
     placed = []
     last = -1e9
     for item in label_items:
@@ -429,8 +483,9 @@ def structure_svg(snap: Dict[str, Any]) -> str:
         ly = max(TOP + 6, ly)
         placed.append((item, ly))
         last = ly
+    H = max(H, int(last + 34))
     for item, ly in placed:
-        p, title, sub, col, strong = item
+        p, title, sub, col, strong, extra = item
         ty = y(p)
         parts.append(
             f'<path d="M472 {ty:.1f} H486 V{ly:.1f} H494" fill="none" stroke="{col}" stroke-opacity="0.45" stroke-width="1"/>'
@@ -439,6 +494,11 @@ def structure_svg(snap: Dict[str, Any]) -> str:
             f'<text x="498" y="{ly - 2:.1f}" fill="{col if strong else "#d7e2ee"}" font-size="12.5" font-weight="{700 if strong else 600}">{esc(title)}</text>'
             f'<text x="498" y="{ly + 12.5:.1f}" fill="#9cafc2" font-size="10.5">{esc(sub)}</text>'
         )
+        if extra:
+            ecol = "#ffb37a" if "彩票/噪音" in extra else "#8fb3d9"
+            parts.append(
+                f'<text x="498" y="{ly + 26.5:.1f}" fill="{ecol}" font-size="10">{esc(extra)}</text>'
+            )
     return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="价格结构图">' + "".join(parts) + "</svg>"
 
 
@@ -700,17 +760,26 @@ def delta_bars(items: List[Dict[str, Any]], limit: int = 3) -> Tuple[str, int, L
     return "".join(rows), len(dropped), dropped
 
 
-def wall_chip(label: str, wall: Optional[Dict[str, Any]]) -> str:
+def wall_chip(label: str, wall: Optional[Dict[str, Any]], cstats: Optional[Dict[str, Any]] = None) -> str:
     if not wall:
         return f'<div class="level"><span>{label}</span><b class="dim">无</b><em>未达标</em></div>'
+    cls_txt = str(wall.get("class", ""))
+    sub_html = ""
+    if cstats is not None:
+        reasons = _lottery_reasons(cstats.get("mid"), cstats.get("vol"))
+        sub = _vol_premium_txt(cstats.get("vol"), cstats.get("mid"))
+        if reasons:
+            cls_txt = "彩票/噪音"
+            sub += " · 不计入有效墙位"
+        sub_html = f'<small class="lv-sub{" bad" if reasons else ""}">{esc(sub)}</small>'
     return (
         f'<div class="level"><span>{label}</span>'
         f'<b>{num(wall.get("strike"), 0):.0f}</b>'
-        f'<em class="{esc(wall.get("class", ""))}">{esc(wall.get("class", ""))}</em></div>'
+        f'<em class="{esc(cls_txt)}">{esc(cls_txt)}</em>{sub_html}</div>'
     )
 
 
-def _forward_cards(snap: Dict[str, Any]) -> str:
+def _forward_cards(snap: Dict[str, Any], chain_stats: Optional[Dict[str, Any]] = None) -> str:
     exps = ((snap.get("forward") or {}).get("expirations") or [])
     total_ois = {str(e.get("expiration")): (num(e.get("call_oi"), 0) or 0) + (num(e.get("put_oi"), 0) or 0) for e in exps}
     max_total = max(total_ois.values()) if total_ois else 1
@@ -723,6 +792,8 @@ def _forward_cards(snap: Dict[str, Any]) -> str:
             tags.append('<span class="badge blue">四档总 OI 最大 · 结构锚</span>')
         cw = e.get("call_wall") or {}
         pw = e.get("put_wall") or {}
+        cw_cs = _contract_stats(chain_stats, e.get("expiration"), cw.get("strike"), "call") if cw else None
+        pw_cs = _contract_stats(chain_stats, e.get("expiration"), pw.get("strike"), "put") if pw else None
         if cw.get("class") == "PRIMARY":
             tags.append('<span class="badge violet">含 PRIMARY 墙位</span>')
         tags_html = "".join(tags) or '<span class="badge">无 PRIMARY 墙位</span>'
@@ -762,7 +833,7 @@ def _forward_cards(snap: Dict[str, Any]) -> str:
             f'{oi_split(e.get("call_oi"), e.get("put_oi"))}'
             f'<div class="levels">'
             f'<div class="level"><span>MaxPain</span><b>{num(e.get("max_pain"), 0):.0f}</b><em>结算参考</em></div>'
-            f'{wall_chip("Call Wall", cw)}{wall_chip("Put Wall", pw)}</div>'
+            f'{wall_chip("Call Wall", cw, cw_cs)}{wall_chip("Put Wall", pw, pw_cs)}</div>'
             + (f'<div class="fb-wrap">{"".join(f"<span class=fb>{esc(x)}</span>" for x in fb)}</div>' if fb else "")
             + f'{meta_html}'
             + f'<div class="dblock"><div class="dhead">ΔOI 最大变动（按名义金额；已滤低价/低量）</div>{bars}'
@@ -1282,6 +1353,15 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
         gex_m = num(((snap.get("p3") or {}).get("gex") or {}).get("net_gex"), 0) / 1e6
         cw = num(loc.get("call_wall"))
         pw = num(loc.get("put_wall"))
+        chain_stats = item.get("chain_stats")
+        cw_st = _strike_stats(chain_stats, cw, "call") if cw is not None else None
+        pw_st = _strike_stats(chain_stats, pw, "put") if pw is not None else None
+        cw_txt = "无"
+        if cw is not None:
+            cw_txt = f"{cw:.0f} 彩票/噪音" if (cw_st and _lottery_reasons(cw_st.get("wmid"), cw_st.get("vol"))) else f"{cw:.0f}"
+        pw_txt = "未达标"
+        if pw is not None:
+            pw_txt = f"{pw:.0f} 彩票/噪音" if (pw_st and _lottery_reasons(pw_st.get("wmid"), pw_st.get("vol"))) else f"{pw:.0f}"
         exps = ((snap.get("forward") or {}).get("expirations") or [])
         e0 = exps[0] if exps else {}
         sess = "晨报" if str(snap.get("session")) == "morning" else "晚报"
@@ -1300,8 +1380,8 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
             f'<div class="ov-grid2">'
             f'<div><i>GAMMA</i><b>{esc(gamma)}</b></div>'
             f'<div><i>GEX</i><b>{gex_m:+.0f}M</b></div>'
-            f'<div><i>Call Wall</i><b>{f"{cw:.0f}" if cw is not None else "无"}</b></div>'
-            f'<div><i>Put Wall</i><b>{f"{pw:.0f}" if pw is not None else "未达标"}</b></div>'
+            f'<div><i>Call Wall</i><b>{esc(cw_txt)}</b></div>'
+            f'<div><i>Put Wall</i><b>{esc(pw_txt)}</b></div>'
             f'</div>'
             f'<div class="ov-foot"><span>{esc(str(e0.get("expiration", ""))[5:])} 到期 · DTE {e0.get("dte", "—")}</span>'
             f'<span>{esc(ew_txt)}</span></div>'
@@ -1514,6 +1594,9 @@ h2{font-size:18px;line-height:1.35;margin:0;font-weight:700;letter-spacing:-.01e
 .level em{font-style:normal;font-size:9px;margin-left:4px;color:var(--muted);white-space:nowrap}
 .level b.dim{color:var(--dim)}
 .level em.PRIMARY{color:var(--violet)} .level em.REMOTE{color:var(--put)} .level em.WEAK{color:var(--dim)}
+.level em.LOTTERY{color:var(--amber)}
+.lv-sub{display:block;font-size:9.5px;color:var(--muted);line-height:1.4;margin-top:1px}
+.lv-sub.bad{color:var(--amber)}
 .fb-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .fb{font-size:9.5px;color:var(--dim);border:1px dashed var(--line);border-radius:5px;padding:1px 5px}
 .fmeta{font-size:10px;color:var(--muted);margin-top:6px}
@@ -1652,6 +1735,7 @@ def render_visual(
     context_history: Optional[Dict[str, List[Tuple[str, float]]]] = None,
     lineage: Optional[Dict[str, Any]] = None,
     prev_close: Optional[float] = None,
+    chain_stats: Optional[Dict[str, Any]] = None,
 ) -> str:
     spot = num(snap.get("spot")) or 0.0
     spot_ref = spot or 1.0
@@ -1691,6 +1775,15 @@ def render_visual(
             cw_disp_strike = num(nearest.get("strike"), 0) or cw_disp_strike
             cw_disp_cls = "观察"
             cw_disp_name = "Call 集中（全档聚合）"
+    # 彩票/噪音校验（成交量 + 权利金；只做显示标注，不修改快照字段）
+    cw_stat = _strike_stats(chain_stats, cw_disp_strike, "call") if cw_disp_strike else None
+    cw_reasons = _lottery_reasons(cw_stat.get("wmid"), cw_stat.get("vol")) if cw_stat else []
+    cw_bad_txt = "；".join(cw_reasons)
+    pw_loc = num(loc.get("put_wall"))
+    pw_strike_raw = pw_loc if pw_loc is not None else (num(pw.get("strike"), 0) or 0)
+    pw_stat = _strike_stats(chain_stats, pw_strike_raw, "put") if pw_strike_raw else None
+    pw_reasons = _lottery_reasons(pw_stat.get("wmid"), pw_stat.get("vol")) if pw_stat else []
+    pw_bad_txt = "；".join(pw_reasons)
     fl_em = (flip_dist / expmove_pct) if expmove_pct else None
     fl_em_txt = f"{abs(fl_em):.1f}×EM" if fl_em is not None else ""
     session_zh = "晨简报" if str(snap.get("session")) == "morning" else "晚报"
@@ -1749,13 +1842,47 @@ def render_visual(
 
     # ---- hero / verdict
     gamma = str(regime.get("gamma", "—"))
+    if not cw_strike_raw:
+        cw_hero = '上方焦点：<b>无有效 Call Wall</b>'
+        cw_title = '上方无有效 Call Wall'
+    elif cw_reasons:
+        cw_hero = f'上方焦点 <b>{cw_disp_strike:.0f} 为彩票/噪音</b>（{esc(cw_bad_txt)}，不计入有效墙位）'
+        cw_title = f'上方 <span style="color:var(--call)">{cw_disp_strike:.0f}</span> 为彩票/噪音（不计入有效墙位）'
+    else:
+        cw_hero = f'上方焦点 <b>{cw_disp_strike:.0f} {esc(cw_disp_name)}</b>（{esc(cw_disp_cls)}）'
+        cw_title = f'上方 <span style="color:var(--call)">{cw_disp_strike:.0f}</span> 是 {esc(cw_disp_cls)} {esc(cw_disp_name)}'
+        if cw_far:
+            cw_hero += f'；远端 Call Wall {cw_strike_raw:.0f}（{esc(cw.get("classification", "—"))}，超出主图区间）'
     verdict = (
         f'现价 {spot:.2f} 在 Primary Flip <b>{flip:.2f}</b> {"上方" if flip_dist > 0 else "下方"}；'
-        f'上方焦点 <b>{cw_disp_strike:.0f} {esc(cw_disp_name)}</b>'
-        f'（{esc(cw_disp_cls)}）' + (
-            f'；远端 Call Wall {cw_strike_raw:.0f}（{esc(cw.get("classification", "—"))}，超出主图区间）'
-            if cw_far else ""
-        ) + f'；Gamma {esc(gamma)}，仅标注结构。'
+        + cw_hero + f'；Gamma {esc(gamma)}，仅标注结构。'
+    )
+    # 04 条件路径文本
+    cw_path_val = num(cw.get("strike"), num(loc.get("call_wall"), 0)) or 0
+    if not cw_path_val:
+        cw_path_head = "上方无有效 Call Wall"
+        cw_path_desc = "上方无有效 Call Wall → 观察更高集中位。"
+    elif cw_reasons:
+        cw_path_head = f"上方 {cw_path_val:.0f} 为彩票/噪音（不计入有效墙位）"
+        cw_path_desc = (f"上方 {cw_path_val:.0f} 被标为彩票/噪音（{esc(cw_bad_txt)}，不计入有效墙位）"
+                        " → 观察更高集中位。")
+    else:
+        cw_path_head = f"上方 {cw_path_val:.0f} Call Wall（{cw_disp_cls}）"
+        cw_path_desc = (f"上方结构位 → 观察 <b>{cw_path_val:.0f} Call Wall</b> / 更高集中位。"
+                        f"距现价 {pct((cw_path_val / spot_ref - 1) * 100, 2)}"
+                        f"{f'（{abs((cw_path_val / spot_ref - 1) * 100 / expmove_pct):.1f}×EM）' if expmove_pct else ''}。")
+    if pw_strike_raw and pw_reasons:
+        pw_path_val = "无有效 Put Wall"
+        pw_path_desc = (f"下方 Put Wall 无有效（{pw_strike_raw:.0f} 被标为彩票/噪音：{esc(pw_bad_txt)}，"
+                        "不计入有效墙位）→ 观察更低集中位。")
+    else:
+        pw_path_val = "未达标（N/A）" if not loc.get("put_wall") else f"{num(loc.get('put_wall')):.0f}"
+        pw_path_desc = f"下方 Put Wall <b>{pw_path_val}</b> / 更低集中位。"
+    chain_note = (
+        "成交/权利金来自当日链快照（data/chain_history）；"
+        "彩票/噪音判定阈值：加权权利金 &lt; $0.05 或 成交 &lt; 100 张（页面显示过滤，候选未验证），被标记者不计入有效墙位。"
+        if chain_stats else
+        "本标的当日无链快照可读：成交量/权利金显示 N/A，不做彩票/噪音判定。"
     )
 
     html_doc = f"""<!DOCTYPE html>
@@ -1794,9 +1921,9 @@ def render_visual(
 
   <section class="card">
     <div class="sec-head"><div><div class="eyebrow">02 · 价格结构</div>
-    <h2>上方 <span style="color:var(--call)">{cw_disp_strike:.0f}</span> 是 {esc(cw_disp_cls)} {esc(cw_disp_name)}，下方 <span style="color:var(--amber)">{flip:.2f}</span> 是决策位</h2></div></div>
-    <p class="sec-sub">按价格等比例绘制；左侧柱为全档聚合 OI 存量（根）；距离同时给出 ExpMove 倍数（1×EM = {expmove_pct:.2f}%）。阴影为最近到期档预期波动区间。</p>
-    <div class="chart-scroll">{structure_svg(snap)}</div>
+    <h2>{cw_title}，下方 <span style="color:var(--amber)">{flip:.2f}</span> 是决策位</h2></div></div>
+    <p class="sec-sub">按价格等比例绘制；左侧柱为全档聚合 OI 存量（根）；距离同时给出 ExpMove 倍数（1×EM = {expmove_pct:.2f}%）。阴影为最近到期档预期波动区间。每个集中位附：全档成交 + OI加权权利金 + 近端到期权利金。</p>
+    <div class="chart-scroll">{structure_svg(snap, chain_stats)}</div>
     <div class="swipe">← 左右滑动查看完整结构图 →</div>
     <div class="legend">
       <span><i style="border-color:#ffffff"></i>现价</span>
@@ -1807,18 +1934,19 @@ def render_visual(
     </div>
     {_quality_tiles(snap)}
     <div class="note"><b>口径：</b>Put Wall 当前为“未达标”（location.put_wall = null）；图中 Put 远端参考来自 walls_v1，不构成当前 Put Wall。MaxPain {num(ctx.get("max_pain"), 0):.0f}（仅结算参考）。集中行 = 全部到期档聚合，未按到期细分。{f"远端 Call Wall {cw_strike_raw:.0f}（{cw.get('classification','—')}）距现价超过 15%，不进入主图区间。" if cw_far else ""}</div>
+    <div class="note"><b>彩票/噪音过滤：</b>{chain_note}</div>
   </section>
 
   {_vol_panel(snap)}
 
   <section class="card">
     <div class="sec-head"><div><div class="eyebrow">04 · 条件路径</div>
-    <h2>只记两条确认线：站上 {num(cw.get("strike"), num(loc.get("call_wall"), 0)):.0f} 或跌破 {flip:.2f}</h2></div></div>
+    <h2>只记两条确认线：{f"站上 {cw_path_val:.2f}" if cw_path_val else "上方无有效 Call Wall"} 或跌破 {flip:.2f}{"（上方为彩票/噪音，不计入有效墙位）" if cw_reasons else ""}</h2></div></div>
     <div class="paths">
-      <div class="path"><div class="dir">IF 站上</div><div class="val up">{num(cw.get("strike"), num(loc.get("call_wall"), 0)):.2f}</div>
-        <div class="desc">上方结构位 → 观察 <b>{num(cw.get("strike"), num(loc.get("call_wall"), 0)):.0f} Call Wall</b> / 更高集中位。距现价 {pct((num(cw.get("strike"), 1) / spot_ref - 1) * 100, 2)}{f"（{abs((num(cw.get('strike'), 1) / spot_ref - 1) * 100 / expmove_pct):.1f}×EM）" if expmove_pct else ""}。</div></div>
+      <div class="path"><div class="dir">IF 站上</div><div class="val up">{f"{cw_path_val:.2f}" if cw_path_val else "—"}</div>
+        <div class="desc">{cw_path_desc}</div></div>
       <div class="path"><div class="dir">IF 跌破</div><div class="val down">{flip:.2f}</div>
-        <div class="desc">Primary Flip（决策位）→ 下方 Put Wall <b>{"未达标（N/A）" if not loc.get("put_wall") else format(num(loc.get("put_wall")), ".0f")}</b> / 更低集中位。距现价 {pct(flip_dist, 2)}{f"（{abs(fl_em):.1f}×EM）" if fl_em is not None else ""}。</div></div>
+        <div class="desc">Primary Flip（决策位）→ {pw_path_desc} 距现价 {pct(flip_dist, 2)}{f"（{abs(fl_em):.1f}×EM）" if fl_em is not None else ""}。</div></div>
     </div>
     <div class="note"><b>判定口径：</b>以收盘 / 稳定站上为准；盘中瞬时触线只算警报，不算确认。观察线不是预测线。</div>
   </section>
@@ -1836,8 +1964,8 @@ def render_visual(
   <section class="card">
     <div class="sec-head"><div><div class="eyebrow">06 · 分档结构</div>
     <h2>四档 OI / 墙位 / ΔOI 变动（已滤低价低量）</h2></div></div>
-    <p class="sec-sub">每张卡片：C/P OI 存量对比 → 关键价位 → ΔOI 最大变动（按名义金额排序，过滤权利金&lt;$0.05 或极低量）。</p>
-    {_forward_cards(snap)}
+    <p class="sec-sub">每张卡片：C/P OI 存量对比 → 关键价位（每档墙位附该合约成交量与权利金，权利金&lt;$0.05 或成交&lt;100 张标为“彩票/噪音”，不计入有效墙位）→ ΔOI 最大变动。</p>
+    {_forward_cards(snap, chain_stats)}
   </section>
 
   {_zero_dte_section(snap)}

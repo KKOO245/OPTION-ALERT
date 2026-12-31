@@ -185,3 +185,45 @@ def test_env_section_sector_na_states():
     assert "N/A（数据不足）" in html2
     html3 = render_visual(_snap(), ticker="SPY", history=[], radar=None)
     assert "本快照未提供新增字段（N/A）" in html3
+
+
+def _fake_chain_stats(cw_premium=0.01, cw_vol=50.0, pw_premium=0.5, pw_vol=5000.0):
+    return {
+        "contracts": {
+            "2026-12-31|750.0000|call": {"oi": 1000.0, "vol": cw_vol, "mid": cw_premium},
+            "2026-12-31|745.0000|call": {"oi": 1000.0, "vol": 1401.0, "mid": 0.045},
+            "2026-12-31|730.0000|put": {"oi": 1000.0, "vol": pw_vol, "mid": pw_premium},
+        },
+        "strikes": {
+            "750.0000|call": {"oi": 353580.0, "vol": cw_vol, "wmid": cw_premium, "near": ("2026-12-31", 40000.0, cw_vol, cw_premium)},
+            "730.0000|put": {"oi": 40000.0, "vol": pw_vol, "wmid": pw_premium, "near": ("2026-12-31", 1000.0, pw_vol, pw_premium)},
+        },
+    }
+
+
+def test_lottery_noise_flag_in_visual():
+    snap = _snap()
+    snap["location"]["call_wall"] = 750.0
+    snap["location"]["call_wall_class"] = "WEAK"
+    snap["location"]["walls_v1"]["call"]["classification"] = "WEAK"
+    cs = _fake_chain_stats(cw_premium=0.01, cw_vol=50.0)
+    html = render_visual(snap, ticker="SPY", history=[snap], radar=None, chain_stats=cs)
+    assert "彩票/噪音" in html and "不计入有效墙位" in html
+    assert "成交 50" in html and "权利金 $0.01" in html
+
+
+def test_valid_wall_shows_volume_and_premium():
+    snap = _snap()
+    snap["location"]["call_wall"] = 750.0
+    snap["location"]["walls_v1"]["call"]["classification"] = "PRIMARY"
+    cs = _fake_chain_stats(cw_premium=2.5, cw_vol=50000.0)
+    html = render_visual(snap, ticker="SPY", history=[snap], radar=None, chain_stats=cs)
+    assert "成交 50,000" in html and "权利金 $2.50" in html
+    assert "750 为彩票/噪音" not in html
+
+
+def test_no_chain_stats_shows_na():
+    snap = _snap()
+    html = render_visual(snap, ticker="SPY", history=[snap], radar=None, chain_stats=None)
+    assert "无链快照可读" in html
+

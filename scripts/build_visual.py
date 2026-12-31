@@ -156,6 +156,73 @@ def _load_chain_lineage(data_root: Path, ticker: str, day: str) -> Optional[Dict
         return None
 
 
+def _load_chain_stats(data_root: Path, ticker: str, day: str, session: str = "") -> Optional[Dict[str, Any]]:
+    """从当日链快照读取每个行权价的成交量与最新权利金（按行权价聚合 + 按到期合约）。
+
+    优先 sessions/{day}_{session}.csv.gz（若存在），否则 data/chain_history/{T}/{day}.csv.gz。
+    """
+    base = Path(data_root) / "data" / "chain_history" / str(ticker).upper()
+    cands = []
+    if session:
+        cands.append(base / "sessions" / f"{day}_{session}.csv.gz")
+    cands.append(base / f"{day}.csv.gz")
+    path = next((p for p in cands if p.exists()), None)
+    if path is None:
+        return None
+    contracts: Dict[str, Dict[str, Any]] = {}
+    strikes: Dict[str, Dict[str, Any]] = {}
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                try:
+                    strike = float(row.get("strike"))
+                except (TypeError, ValueError):
+                    continue
+                exp = str(row.get("expiration") or "")[:10]
+                right = str(row.get("right") or "").lower()
+                if right not in ("call", "put") or not exp:
+                    continue
+                try:
+                    oi = float(row.get("openInterest") or 0)
+                    vol = float(row.get("volume") or 0)
+                    mid = float(row.get("mid") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if mid <= 0:
+                    try:
+                        bid = float(row.get("bid") or 0)
+                        ask = float(row.get("ask") or 0)
+                        mid = (bid + ask) / 2.0 if (bid or ask) else 0.0
+                    except (TypeError, ValueError):
+                        mid = 0.0
+                ckey = f"{exp}|{strike:.4f}|{right}"
+                c = contracts.setdefault(ckey, {"oi": 0.0, "vol": 0.0, "mid": 0.0, "exp": exp, "strike": strike, "right": right})
+                c["oi"] += oi
+                c["vol"] += vol
+                c["mid"] = mid
+                skey = f"{strike:.4f}|{right}"
+                s = strikes.setdefault(skey, {"oi": 0.0, "vol": 0.0, "wsum": 0.0, "exps": {}})
+                s["oi"] += oi
+                s["vol"] += vol
+                s["wsum"] += oi * mid
+                e = s["exps"].setdefault(exp, {"oi": 0.0, "vol": 0.0, "mid": mid})
+                e["oi"] += oi
+                e["vol"] += vol
+                e["mid"] = mid
+    except Exception:  # noqa: BLE001
+        return None
+    for s in strikes.values():
+        s["wmid"] = (s["wsum"] / s["oi"]) if s["oi"] else None
+        exp_list = sorted(s["exps"].items(), key=lambda kv: kv[0])
+        s["exps_list"] = [(exp, v["oi"], v["vol"], v["mid"]) for exp, v in exp_list]
+        nz = [(exp, v["oi"], v["vol"], v["mid"]) for exp, v in exp_list if v["oi"] > 0]
+        s["near"] = nz[0] if nz else None
+        s["top_exp"] = max(exp_list, key=lambda kv: kv[1]["oi"]) if exp_list else None
+        del s["exps"]
+        del s["wsum"]
+    return {"path": str(path), "contracts": contracts, "strikes": strikes}
+
+
 def _prev_close_for(data_root: Path, ticker: str, day: str) -> Optional[float]:
     """前一交易日收盘价：data/closes/{TICKER}.csv 中日期 < 快照日的最后一行 close。"""
     p = Path(data_root) / "data" / "closes" / f"{str(ticker).upper()}.csv"
@@ -247,10 +314,12 @@ def main() -> int:
             trail = (hist + [snap]) if hist else [snap]
             lineage = _load_chain_lineage(data_root, t, day)
             prev_close = _prev_close_for(data_root, t, day)
+            chain_stats = _load_chain_stats(data_root, t, day, session)
             try:
                 doc = render_visual(
                     snap, ticker=t, history=trail, radar=radar.get(t.upper()),
                     context_history=ctx_hist, lineage=lineage, prev_close=prev_close,
+                    chain_stats=chain_stats,
                 )
             except Exception as e:  # noqa: BLE001
                 print(f"[失败] {t} {session}：{e}")
@@ -264,6 +333,7 @@ def main() -> int:
                 site_entries[t.upper()] = {
                     "ticker": t.upper(), "snap": snap,
                     "radar": radar.get(t.upper()),
+                    "chain_stats": chain_stats,
                     "href": f"tickers/{t.upper()}.html",
                 }
             total += 1
