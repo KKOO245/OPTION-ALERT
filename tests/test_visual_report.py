@@ -142,6 +142,18 @@ def test_env_section_with_new_context_fields():
         assert key in html, key
 
 
+def test_overview_page():
+    from report.visual import render_overview
+    snap1, snap2 = _snap(), _snap(spot=728.0)
+    snap2["ticker"] = "QQQ"
+    html = render_overview([
+        {"ticker": "SPY", "snap": snap1, "radar": {"triggered": [], "event_window": {"flags": ["CLEAN"], "window_days": 5}, "checked": ["A", "B1", "B2", "C"]}, "href": "tickers/SPY.html"},
+        {"ticker": "QQQ", "snap": snap2, "radar": {"triggered": [{"setup_id": "B1"}], "event_window": {"flags": ["CLEAN"]}}, "href": "tickers/QQQ.html"},
+    ], date_label="2026-12-31")
+    assert "多标的总览" in html and "tickers/SPY.html" in html and "tickers/QQQ.html" in html
+    assert "机会雷达：空" in html and "观察 B1" in html
+
+
 def test_env_section_sector_na_states():
     snap = _snap()
     snap["context"].update({

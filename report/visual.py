@@ -28,7 +28,8 @@ def num(v: Any, default: Optional[float] = None) -> Optional[float]:
     try:
         if v is None or v == "":
             return default
-        return float(v)
+        x = float(v)
+        return x if math.isfinite(x) else default
     except (TypeError, ValueError):
         return default
 
@@ -1222,6 +1223,126 @@ def _env_section(snap: Dict[str, Any], context_history: Optional[Dict[str, List[
     )
 
 
+# ---------------------------------------------------------------- overview page
+
+def _ov_radar_label(radar: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+    """返回 (文案, css 类)。"""
+    if not radar:
+        return "未接入", "ov-badge"
+    if radar.get("error"):
+        return "检测失败", "ov-badge amber"
+    trig = radar.get("triggered") or []
+    if trig:
+        ids = "+".join(str(x.get("setup_id", "?")) for x in trig)
+        return f"观察 {ids}", "ov-badge amber"
+    return "空", "ov-badge ok"
+
+
+def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
+    """多标的总览页：每标的卡片，点击进入详情页。"""
+    cards = []
+    for item in sorted(entries, key=lambda x: str(x.get("ticker", ""))):
+        t = str(item.get("ticker", "?")).upper()
+        snap = item.get("snap") or {}
+        radar = item.get("radar")
+        href = str(item.get("href") or f"tickers/{t}.html")
+        loc = snap.get("location") or {}
+        spot = num(snap.get("spot")) or 0.0
+        flip = num(loc.get("flip_primary"))
+        fd = ((spot / flip - 1) * 100) if (spot and flip) else None
+        gamma = str((snap.get("regime") or {}).get("gamma", "—"))
+        gex_m = num(((snap.get("p3") or {}).get("gex") or {}).get("net_gex"), 0) / 1e6
+        cw = num(loc.get("call_wall"))
+        pw = num(loc.get("put_wall"))
+        exps = ((snap.get("forward") or {}).get("expirations") or [])
+        e0 = exps[0] if exps else {}
+        sess = "晨报" if str(snap.get("session")) == "morning" else "晚报"
+        ts = str(snap.get("created_at") or "").replace("T", " ")[:16]
+        rl, rcls = _ov_radar_label(radar)
+        ew = (radar or {}).get("event_window") or {}
+        flags = ew.get("flags") or []
+        ew_txt = "事件窗口 CLEAN" if flags == ["CLEAN"] else ("事件窗口 " + "、".join(str(x) for x in flags) if flags else "事件窗口 —")
+        fd_txt = f"{fd:+.2f}%" if fd is not None else "—"
+        fd_cls = "up" if (fd or 0) > 0 else ("down" if (fd or 0) < 0 else "")
+        search = " ".join([t, gamma, rl]).lower()
+        cards.append(
+            f'<a class="ov-card" href="{esc(href)}" data-ticker="{esc(t)}" data-fd="{abs(fd) if fd is not None else 999}" data-trig="{1 if (radar or {}).get("triggered") else 0}" data-search="{esc(search)}">'
+            f'<div class="ov-top"><div><span class="ov-tk">{esc(t)}</span><span class="ov-sess">{esc(sess)}</span></div>'
+            f'<span class="{rcls}">机会雷达：{esc(rl)}</span></div>'
+            f'<div class="ov-spot">{spot:.2f} <span class="ov-fd {fd_cls}">距Flip {esc(fd_txt)}</span></div>'
+            f'<div class="ov-grid2">'
+            f'<div><i>GAMMA</i><b>{esc(gamma)}</b></div>'
+            f'<div><i>GEX</i><b>{gex_m:+.0f}M</b></div>'
+            f'<div><i>Call Wall</i><b>{f"{cw:.0f}" if cw is not None else "无"}</b></div>'
+            f'<div><i>Put Wall</i><b>{f"{pw:.0f}" if pw is not None else "未达标"}</b></div>'
+            f'</div>'
+            f'<div class="ov-foot"><span>{esc(str(e0.get("expiration", ""))[5:])} 到期 · DTE {e0.get("dte", "—")}</span>'
+            f'<span>{esc(ew_txt)}</span></div>'
+            f'<div class="ov-ts">{esc(ts)} ET</div>'
+            f'</a>'
+        )
+    body = "".join(cards) or '<div class="muted">无可用快照</div>'
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>期权视觉简报 · {esc(date_label)}</title>
+<style>{CSS}</style>
+</head>
+<body>
+<header class="topbar"><div class="inner">
+  <div class="brand"><span class="tk">期权视觉简报</span><span class="sub">{esc(date_label)} · 多标的总览</span></div>
+  <span class="data-note">点击卡片查看详情</span>
+</div></header>
+<main class="wrap">
+  <section class="hero" style="padding-top:18px">
+    <div class="kicker">OVERVIEW · 多标的总览</div>
+    <h2 style="font-size:22px;margin:4px 0 8px">按标的查看当日结构与机会雷达状态</h2>
+    <p class="sec-sub" style="margin-bottom:12px">数据同源：每张卡片来自同一份快照；所有 Setup 状态均为机械检查结果，未达验证资格不可作为信号。</p>
+    <div class="ov-tools">
+      <input id="ovSearch" class="ov-input" placeholder="搜索标的 / Gamma / 状态…" autocomplete="off">
+      <select id="ovSort" class="ov-input">
+        <option value="ticker">按代码排序</option>
+        <option value="fd">按距 Flip 绝对值</option>
+        <option value="trig">Setup 触发在前</option>
+      </select>
+    </div>
+  </section>
+  <div class="ov-grid" id="ovGrid">{body}</div>
+  <footer>
+    <p class="strong">本页只汇总同一批快照字段与 Setup 机械检查结果，不新增方向性结论。</p>
+    <p>本报告为盘前/盘后风险提醒，不构成交易建议。</p>
+  </footer>
+</main>
+<script>
+(function(){{
+  var grid=document.getElementById('ovGrid');
+  var items=Array.prototype.slice.call(grid.children).filter(function(el){{return el.classList.contains('ov-card');}});
+  var inp=document.getElementById('ovSearch'), sel=document.getElementById('ovSort');
+  function apply(){{
+    var q=(inp.value||'').toLowerCase().trim();
+    var mode=sel.value;
+    items.sort(function(a,b){{
+      if(mode==='fd'){{return parseFloat(a.dataset.fd)-parseFloat(b.dataset.fd);}}
+      if(mode==='trig'){{return parseInt(b.dataset.trig)-parseInt(a.dataset.trig) || a.dataset.ticker.localeCompare(b.dataset.ticker);}}
+      return a.dataset.ticker.localeCompare(b.dataset.ticker);
+    }});
+    items.forEach(function(el){{
+      var hit=!q || (el.dataset.search||'').indexOf(q)>=0 || (el.dataset.ticker||'').toLowerCase().indexOf(q)>=0;
+      el.style.display=hit?'':'none';
+      grid.appendChild(el);
+    }});
+  }}
+  inp.addEventListener('input',apply); sel.addEventListener('change',apply);
+  apply();
+}})();
+</script>
+</body>
+</html>
+"""
+
+
 # ---------------------------------------------------------------- CSS
 
 CSS = """
@@ -1426,6 +1547,26 @@ details p{font-size:11.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
 .swin em{font-style:normal;font-size:9.5px;color:var(--muted)}
 .sret{font-size:10.5px;color:var(--muted)}
 .na{color:var(--muted);font-size:12px}
+.ov-tools{display:flex;gap:8px;flex-wrap:wrap}
+.ov-input{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 10px;font-size:12px;min-width:180px}
+.ov-input:focus{outline:1px solid var(--accent)}
+.ov-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.ov-card{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:13px;padding:12px;background:linear-gradient(180deg,rgba(20,27,37,.92),rgba(14,20,28,.92));transition:border-color .15s}
+.ov-card:hover{border-color:rgba(91,157,255,.55)}
+.ov-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.ov-tk{font-size:18px;font-weight:800}
+.ov-sess{font-size:10px;color:var(--dim);margin-left:6px}
+.ov-badge{font-size:10px;border:1px solid var(--line);border-radius:999px;padding:2px 7px;color:var(--muted);white-space:nowrap}
+.ov-badge.ok{color:var(--green);border-color:rgba(76,208,138,.32)}
+.ov-badge.amber{color:var(--amber);border-color:rgba(242,193,78,.35)}
+.ov-spot{font-size:22px;font-weight:750;margin-top:7px}
+.ov-fd{font-size:11px;font-weight:600;margin-left:6px;color:var(--muted)}
+.ov-fd.up{color:var(--green)} .ov-fd.down{color:var(--red)}
+.ov-grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:8px}
+.ov-grid2 i{display:block;font-style:normal;font-size:9.5px;color:var(--dim)}
+.ov-grid2 b{font-size:12.5px;font-weight:650}
+.ov-foot{display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--line2);padding-top:6px}
+.ov-ts{font-size:10px;color:var(--dim);margin-top:3px}
 .risk-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
 .rlist{display:flex;flex-direction:column;gap:8px}
 .ritem{border:1px solid var(--line2);border-radius:10px;padding:9px 11px;display:flex;gap:9px;align-items:flex-start}
@@ -1456,6 +1597,7 @@ footer .strong{color:var(--muted)}
   .qgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .env-two{grid-template-columns:1fr}
+  .ov-grid{grid-template-columns:1fr}
   .exp-row{grid-template-columns:74px 1fr;row-gap:7px}
   .exp-bars{grid-column:1/-1}
   .fgrid .fcard{padding:13px}

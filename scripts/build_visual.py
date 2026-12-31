@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from report.visual import render_visual  # noqa: E402
+from report.visual import render_overview, render_visual  # noqa: E402
 from engine.radar_status import radar_statuses  # noqa: E402
 
 
@@ -171,12 +171,15 @@ def main() -> int:
     ap.add_argument("--session", choices=["morning", "evening", "both"], default="both")
     ap.add_argument("--tickers", default=None, help="逗号分隔；默认读 config/brief_tickers.txt")
     ap.add_argument("--out", default=None, help="输出根目录（默认 outputs/visual）")
+    ap.add_argument("--site-dir", default=None,
+                    help="可选：站点输出目录（生成 index.html + tickers/*.html，用于 GitHub Pages）")
     ap.add_argument("--limit-history", type=int, default=6, help="时间对比最多取几场历史快照")
     ap.add_argument("--data-root", default=None, help="数据根目录（默认仓库根）")
     args = ap.parse_args()
 
     data_root = Path(args.data_root) if args.data_root else ROOT
     out_root = Path(args.out) if args.out else (ROOT / "outputs" / "visual")
+    site_dir = Path(args.site_dir) if args.site_dir else None
     day = args.date or _latest_day(data_root)
     if not day:
         print("无任何快照日期")
@@ -185,6 +188,7 @@ def main() -> int:
     tickers = _load_tickers(data_root, args.tickers)
     sessions = ["morning", "evening"] if args.session == "both" else [args.session]
     base = Path(data_root) / "analytics" / "daily" / day
+    site_entries: Dict[str, Dict[str, Any]] = {}
 
     total = 0
     for session in sessions:
@@ -229,10 +233,25 @@ def main() -> int:
                 continue
             out_path = out_dir / f"{t}.html"
             out_path.write_text(doc, encoding="utf-8")
+            if site_dir is not None:
+                sp = site_dir / "tickers" / f"{t}.html"
+                sp.parent.mkdir(parents=True, exist_ok=True)
+                sp.write_text(doc, encoding="utf-8")
+                site_entries[t.upper()] = {
+                    "ticker": t.upper(), "snap": snap,
+                    "radar": radar.get(t.upper()),
+                    "href": f"tickers/{t.upper()}.html",
+                }
             total += 1
             print(f"[生成] {out_path}（历史 {len(hist)} 场）")
         if skipped:
             print(f"[{day} {session}] 跳过无快照：{', '.join(skipped)}")
+    if site_dir is not None and site_entries:
+        site_dir.mkdir(parents=True, exist_ok=True)
+        idx = render_overview(list(site_entries.values()), date_label=f"{day} · 最新可用快照")
+        (site_dir / "index.html").write_text(idx, encoding="utf-8")
+        (site_dir / ".nojekyll").write_text("", encoding="utf-8")
+        print(f"[站点] {site_dir / 'index.html'}（{len(site_entries)} 个标的）")
     if total == 0:
         print("未生成任何报告")
         return 1

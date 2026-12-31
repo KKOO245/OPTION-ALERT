@@ -1,0 +1,79 @@
+name: 可视化报告 Pages
+
+on:
+  schedule:
+    # 晨报快照约 10:20 ET 之后；晚报快照约 21:00–21:35 ET 之后（UTC 时间）
+    - cron: "30 15 * * 1-5"
+    - cron: "45 2 * * 2-6"
+  push:
+    branches: [main]
+    paths:
+      - "report/visual.py"
+      - "scripts/build_visual.py"
+      - "engine/radar_status.py"
+      - ".github/workflows/visual-pages.yml"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "指定日期 YYYY-MM-DD（留空取最新快照日期）"
+        required: false
+        default: ""
+      session:
+        description: "会话"
+        type: choice
+        default: both
+        options:
+          - both
+          - morning
+          - evening
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: visual-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 生成可视化站点（总览 + 全部标的详情）
+        env:
+          INPUT_DATE: ${{ github.event.inputs.date }}
+          INPUT_SESSION: ${{ github.event.inputs.session }}
+        run: |
+          DATE_ARGS=""
+          if [ -n "$INPUT_DATE" ]; then DATE_ARGS="--date $INPUT_DATE"; fi
+          SESSION="${INPUT_SESSION:-both}"
+          python scripts/build_visual.py $DATE_ARGS --session "$SESSION" --site-dir _site
+          ls -la _site _site/tickers | head -40
+
+      - name: 配置 GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传站点产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
