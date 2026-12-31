@@ -156,6 +156,29 @@ def _load_chain_lineage(data_root: Path, ticker: str, day: str) -> Optional[Dict
         return None
 
 
+def _prev_close_for(data_root: Path, ticker: str, day: str) -> Optional[float]:
+    """前一交易日收盘价：data/closes/{TICKER}.csv 中日期 < 快照日的最后一行 close。"""
+    p = Path(data_root) / "data" / "closes" / f"{str(ticker).upper()}.csv"
+    if not p.exists():
+        return None
+    best_date, best_close = "", None
+    try:
+        with p.open(encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                d = str(row.get("date") or "")[:10]
+                if not d or d >= day:
+                    continue
+                try:
+                    c = float(row.get("close"))
+                except (TypeError, ValueError):
+                    continue
+                if d >= best_date:
+                    best_date, best_close = d, c
+    except Exception:  # noqa: BLE001
+        return None
+    return best_close
+
+
 def _latest_day(data_root: Path) -> Optional[str]:
     base = Path(data_root) / "analytics" / "daily"
     if not base.exists():
@@ -223,10 +246,11 @@ def main() -> int:
             hist = _load_history(data_root, t, snap, limit=args.limit_history)
             trail = (hist + [snap]) if hist else [snap]
             lineage = _load_chain_lineage(data_root, t, day)
+            prev_close = _prev_close_for(data_root, t, day)
             try:
                 doc = render_visual(
                     snap, ticker=t, history=trail, radar=radar.get(t.upper()),
-                    context_history=ctx_hist, lineage=lineage,
+                    context_history=ctx_hist, lineage=lineage, prev_close=prev_close,
                 )
             except Exception as e:  # noqa: BLE001
                 print(f"[失败] {t} {session}：{e}")

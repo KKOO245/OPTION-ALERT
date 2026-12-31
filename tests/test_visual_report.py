@@ -152,6 +152,14 @@ def test_overview_page():
     ], date_label="2026-12-31")
     assert "多标的总览" in html and "tickers/SPY.html" in html and "tickers/QQQ.html" in html
     assert "机会雷达：空" in html and "观察 B1" in html
+    assert "快照时点" in html and "ov-ts" not in html
+
+
+def test_prev_close_line():
+    snap = _snap()
+    html = render_visual(snap, ticker="SPY", history=[snap], radar=None, prev_close=729.61)
+    assert "前收 729.61" in html and "较前收" in html
+    assert "较开盘" not in html
 
 
 def test_overview_priority_order():

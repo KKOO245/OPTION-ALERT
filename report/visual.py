@@ -1250,6 +1250,22 @@ def _ticker_sort_key(ticker: Any) -> tuple:
         return (1, 0, t)
 
 
+def _overview_snapshot_time(entries: List[Dict[str, Any]]) -> str:
+    """总览页顶部显示的快照时点（取所有标的快照时间的汇总）。"""
+    stamps = []
+    for item in entries:
+        snap = item.get("snap") or {}
+        ts = str(snap.get("created_at") or "").replace("T", " ")[:16]
+        if ts:
+            stamps.append(ts)
+    if not stamps:
+        return "—"
+    uniq = sorted(set(stamps))
+    if len(uniq) == 1:
+        return f"{uniq[0]} ET"
+    return f"{uniq[0]} – {uniq[-1].split(' ')[-1]} ET"
+
+
 def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
     """多标的总览页：每标的卡片，点击进入详情页。"""
     cards = []
@@ -1269,7 +1285,6 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
         exps = ((snap.get("forward") or {}).get("expirations") or [])
         e0 = exps[0] if exps else {}
         sess = "晨报" if str(snap.get("session")) == "morning" else "晚报"
-        ts = str(snap.get("created_at") or "").replace("T", " ")[:16]
         rl, rcls = _ov_radar_label(radar)
         ew = (radar or {}).get("event_window") or {}
         flags = ew.get("flags") or []
@@ -1290,10 +1305,10 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
             f'</div>'
             f'<div class="ov-foot"><span>{esc(str(e0.get("expiration", ""))[5:])} 到期 · DTE {e0.get("dte", "—")}</span>'
             f'<span>{esc(ew_txt)}</span></div>'
-            f'<div class="ov-ts">{esc(ts)} ET</div>'
             f'</a>'
         )
     body = "".join(cards) or '<div class="muted">无可用快照</div>'
+    snap_time = _overview_snapshot_time(entries)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1305,12 +1320,13 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
 <body>
 <header class="topbar"><div class="inner">
   <div class="brand"><span class="tk">期权视觉简报</span><span class="sub">{esc(date_label)} · 多标的总览</span></div>
-  <span class="data-note">点击卡片查看详情</span>
+  <span class="data-note">快照时点 {esc(snap_time)}</span>
 </div></header>
 <main class="wrap">
   <section class="hero" style="padding-top:18px">
     <div class="kicker">OVERVIEW · 多标的总览</div>
     <h2 style="font-size:22px;margin:4px 0 8px">按标的查看当日结构与机会雷达状态</h2>
+    <p class="sec-sub" style="margin-bottom:4px">快照时点：<b style="color:var(--text)">{esc(snap_time)}</b></p>
     <p class="sec-sub" style="margin-bottom:12px">数据同源：每张卡片来自同一份快照；所有 Setup 状态均为机械检查结果，未达验证资格不可作为信号。</p>
     <div class="ov-tools">
       <input id="ovSearch" class="ov-input" placeholder="搜索标的 / Gamma / 状态…" autocomplete="off">
@@ -1585,7 +1601,6 @@ details p{font-size:11.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
 .ov-grid2 i{display:block;font-style:normal;font-size:9.5px;color:var(--dim)}
 .ov-grid2 b{font-size:12.5px;font-weight:650}
 .ov-foot{display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--line2);padding-top:6px}
-.ov-ts{font-size:10px;color:var(--dim);margin-top:3px}
 .risk-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
 .rlist{display:flex;flex-direction:column;gap:8px}
 .ritem{border:1px solid var(--line2);border-radius:10px;padding:9px 11px;display:flex;gap:9px;align-items:flex-start}
@@ -1636,6 +1651,7 @@ def render_visual(
     radar: Optional[Dict[str, Any]] = None,
     context_history: Optional[Dict[str, List[Tuple[str, float]]]] = None,
     lineage: Optional[Dict[str, Any]] = None,
+    prev_close: Optional[float] = None,
 ) -> str:
     spot = num(snap.get("spot")) or 0.0
     spot_ref = spot or 1.0
@@ -1648,9 +1664,10 @@ def render_visual(
     regime = snap.get("regime") or {}
     created = str(snap.get("created_at") or "")
     date_s, time_s = created[:10], created[11:16]
-    day_open = num(ctx.get("day_open"))
-    open_chg = ((spot / day_open - 1) * 100) if day_open else None
-    open_chg_txt = f"{open_chg:+.2f}%" if open_chg is not None else "—"
+    prev_close = num(prev_close) if prev_close is not None else None
+    prev_chg = ((spot / prev_close - 1) * 100) if (spot and prev_close) else None
+    prev_chg_txt = f"{prev_chg:+.2f}%" if prev_chg is not None else "—"
+    prev_close_txt = f"{prev_close:.2f}" if prev_close is not None else "—"
     flip = num(loc.get("flip_primary"), spot)
     flip = flip if flip else spot
     flip_dist = (spot / flip - 1) * 100 if flip else 0.0
@@ -1760,7 +1777,7 @@ def render_visual(
       <div>
         <div class="kicker">现价 · Spot</div>
         <div class="price">{spot:.2f}</div>
-        <div class="under-price">日内 {num(ctx.get("day_low"), 0):.2f} – {num(ctx.get("day_high"), 0):.2f} · 开盘 {num(ctx.get("day_open"), 0):.2f} · 较开盘 {esc(open_chg_txt)}</div>
+        <div class="under-price">日内 {num(ctx.get("day_low"), 0):.2f} – {num(ctx.get("day_high"), 0):.2f} · 前收 {esc(prev_close_txt)} · 较前收 {esc(prev_chg_txt)}</div>
       </div>
       <div class="chips">
         <div class="chip"><div class="cl">PRIMARY FLIP</div><div class="cv neu">{flip:.2f}</div><div class="cs">现价{"上方" if flip_dist > 0 else "下方"} {abs(flip_dist):.2f}% · {esc(fl_em_txt)} · 决策位</div></div>
