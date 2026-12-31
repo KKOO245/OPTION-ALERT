@@ -154,6 +154,16 @@ def test_overview_page():
     assert "机会雷达：空" in html and "观察 B1" in html
 
 
+def test_overview_priority_order():
+    from report.visual import PRIORITY_TICKERS, render_overview
+    assert PRIORITY_TICKERS == ["SPY", "QQQ", "IWM", "SOXX", "GDX", "SLV"]
+    names = ["ZZZZ", "SLV", "GDX", "AAPL", "SOXX", "IWM", "QQQ", "SPY", "MSTR"]
+    entries = [{"ticker": t, "snap": _snap(), "radar": None, "href": f"tickers/{t}.html"} for t in names]
+    html = render_overview(entries, date_label="2026-12-31")
+    pos = [html.index(f'data-ticker="{t}"') for t in ["SPY", "QQQ", "IWM", "SOXX", "GDX", "SLV", "AAPL", "MSTR", "ZZZZ"]]
+    assert pos == sorted(pos), pos
+
+
 def test_env_section_sector_na_states():
     snap = _snap()
     snap["context"].update({

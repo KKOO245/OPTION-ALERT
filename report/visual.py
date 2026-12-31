@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import html
+import json
 import math
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -1238,10 +1239,21 @@ def _ov_radar_label(radar: Optional[Dict[str, Any]]) -> Tuple[str, str]:
     return "空", "ov-badge ok"
 
 
+PRIORITY_TICKERS = ["SPY", "QQQ", "IWM", "SOXX", "GDX", "SLV"]
+
+
+def _ticker_sort_key(ticker: Any) -> tuple:
+    t = str(ticker).upper()
+    try:
+        return (0, PRIORITY_TICKERS.index(t), t)
+    except ValueError:
+        return (1, 0, t)
+
+
 def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
     """多标的总览页：每标的卡片，点击进入详情页。"""
     cards = []
-    for item in sorted(entries, key=lambda x: str(x.get("ticker", ""))):
+    for item in sorted(entries, key=lambda x: _ticker_sort_key(x.get("ticker", ""))):
         t = str(item.get("ticker", "?")).upper()
         snap = item.get("snap") or {}
         radar = item.get("radar")
@@ -1303,7 +1315,7 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
     <div class="ov-tools">
       <input id="ovSearch" class="ov-input" placeholder="搜索标的 / Gamma / 状态…" autocomplete="off">
       <select id="ovSort" class="ov-input">
-        <option value="ticker">按代码排序</option>
+        <option value="ticker">默认排序（重点优先）</option>
         <option value="fd">按距 Flip 绝对值</option>
         <option value="trig">Setup 触发在前</option>
       </select>
@@ -1320,13 +1332,20 @@ def render_overview(entries: List[Dict[str, Any]], date_label: str = "") -> str:
   var grid=document.getElementById('ovGrid');
   var items=Array.prototype.slice.call(grid.children).filter(function(el){{return el.classList.contains('ov-card');}});
   var inp=document.getElementById('ovSearch'), sel=document.getElementById('ovSort');
+  var PRIORITY={json.dumps(PRIORITY_TICKERS)};
+  function rank(t){{var i=PRIORITY.indexOf(t); return i<0?PRIORITY.length:i;}}
+  function cmpDefault(a,b){{
+    var ra=rank(a.dataset.ticker), rb=rank(b.dataset.ticker);
+    if(ra!==rb) return ra-rb;
+    return a.dataset.ticker.localeCompare(b.dataset.ticker);
+  }}
   function apply(){{
     var q=(inp.value||'').toLowerCase().trim();
     var mode=sel.value;
     items.sort(function(a,b){{
-      if(mode==='fd'){{return parseFloat(a.dataset.fd)-parseFloat(b.dataset.fd);}}
-      if(mode==='trig'){{return parseInt(b.dataset.trig)-parseInt(a.dataset.trig) || a.dataset.ticker.localeCompare(b.dataset.ticker);}}
-      return a.dataset.ticker.localeCompare(b.dataset.ticker);
+      if(mode==='fd'){{return parseFloat(a.dataset.fd)-parseFloat(b.dataset.fd) || cmpDefault(a,b);}}
+      if(mode==='trig'){{return parseInt(b.dataset.trig)-parseInt(a.dataset.trig) || cmpDefault(a,b);}}
+      return cmpDefault(a,b);
     }});
     items.forEach(function(el){{
       var hit=!q || (el.dataset.search||'').indexOf(q)>=0 || (el.dataset.ticker||'').toLowerCase().indexOf(q)>=0;
