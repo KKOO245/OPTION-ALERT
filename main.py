@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -500,11 +501,37 @@ _REGIME_KEYS = [
     ("iv_level", lambda r: (r["event"].get("regime") or {}).get("iv_level")),
     ("price_location", lambda r: (r["event"].get("location") or {}).get("price_location")),
     ("vix_bucket", lambda r: _vix_bucket(r["event"])),
+    ("vix_term_structure", lambda r: (r["event"].get("context") or {}).get("vix_term_structure")),
+    ("sector_relative", lambda r: (r["event"].get("context") or {}).get("sector_relative")),
     ("session", lambda r: _session_of(r["event"])),
     ("regime_trend", lambda r: (r["event"].get("regime") or {}).get("trend")),
     ("regime_gamma", lambda r: (r["event"].get("regime") or {}).get("gamma")),
     ("month", lambda r: str(r.get("anchor") or "")[:7]),
 ]
+
+
+def _load_event_context_features(data_root: Path) -> dict:
+    """读取历史事件上下文特征（派生文件）；缺失字段不猜数。"""
+    p = data_root / "thesis" / "event_context_features.jsonl"
+    out: dict = {}
+    if not p.exists():
+        return out
+    try:
+        with p.open(encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except Exception:  # noqa: BLE001
+                    continue
+                eid = r.get("event_id")
+                if eid:
+                    out[eid] = r
+    except Exception:  # noqa: BLE001
+        return out
+    return out
 
 
 def cmd_validate(args) -> int:
@@ -518,6 +545,17 @@ def cmd_validate(args) -> int:
     cal = _load_calendar(args.calendar) if args.calendar else (trading_calendar_from_closes(data_root) or None)
     eps = EpisodeClusterer(store).cluster(model["events"], trading_days=cal)
     events_by_id = {e["event_id"]: e for e in model["events"]}
+    ctx_feat = _load_event_context_features(Path(data_root))
+
+    def _with_event_context(ev: dict) -> dict:
+        extra = ctx_feat.get(ev.get("event_id"))
+        if not extra:
+            return ev
+        extra_ctx = {
+            k: v for k, v in extra.items()
+            if k not in ("event_id", "ticker", "setup_id", "created_at", "as_of")
+        }
+        return {**ev, "context": {**(ev.get("context") or {}), **extra_ctx}}
     tickers = sorted({e["ticker"] for e in model["events"]})
     closes = {}
     rv = {}
@@ -554,6 +592,8 @@ def cmd_validate(args) -> int:
         ep_rows = []
         for ep in s_eps:
             ev = events_by_id.get(ep.get("representative_event_id"), {})
+            if ev:
+                ev = _with_event_context(ev)
             ep_rows.append({
                 "outcome": ep.get("representative_outcome", "PENDING"),
                 "ticker": ep["ticker"],
@@ -562,7 +602,7 @@ def cmd_validate(args) -> int:
             })
         ev_rows = [
             {"outcome": e.get("outcome", "PENDING"), "ticker": e["ticker"],
-             "anchor": e["created_at"][:10], "event": e}
+             "anchor": e["created_at"][:10], "event": _with_event_context(e)}
             for e in model["events"] if e["setup_id"] == sid
         ]
         ep_summ = summarize_outcomes(ep_rows)
@@ -602,26 +642,36 @@ def cmd_validate(args) -> int:
         print(f"  非样本（Episode）：{excl}")
         md_lines.append(f"- 非样本（Episode）：{excl}")
         breakdown_json = {}
+        log("- 分层拆分（探索性假设生成；多组比较未做多重检验校正，不能作为验证结论）：")
         for key_name, key_fn in _REGIME_KEYS:
             groups = group_breakdown(ep_rows, key_fn)
             if not groups:
                 continue
-            log(f"- 环境拆分 / {key_name}：")
+            log(f"- 环境拆分 / {key_name}（探索性）：")
             breakdown_json[key_name] = []
             for g in groups:
-                g_anchors = [
-                    (r["ticker"], r["anchor"]) for r in eval_eps
+                g_rows = [
+                    r for r in eval_eps
                     if (key_fn(r) or "UNKNOWN") == g["group"]
                 ]
+                g_anchors = [(r["ticker"], r["anchor"]) for r in g_rows]
                 g_base = matched_base_rate(g_anchors, hits_by_t, by_month=True)
+                g_cluster = weekly_cluster_ci(g_rows)
+                g_cluster_ci = g_cluster.get("ci")
                 g_lift = _fmt_pp(g["rate"], g_base["rate"])
-                log(f"  - {g['group']}: {_fmt_ci_span(g)} ｜ 匹配基率(标的×月) {_fmt_ci_span({'rate': g_base['rate'], 'n': g_base['n_samples'], 'ci': None})}"
+                cluster_txt = (
+                    f" ｜ 周聚类CI {g_cluster_ci[0]*100:.1f}%-{g_cluster_ci[1]*100:.1f}%"
+                    if g_cluster_ci else ""
+                )
+                log(f"  - {g['group']}: {_fmt_ci_span(g)}{cluster_txt} ｜ 匹配基率(标的×月) {_fmt_ci_span({'rate': g_base['rate'], 'n': g_base['n_samples'], 'ci': None})}"
                     f" ｜ Lift {g_lift}")
                 breakdown_json[key_name].append({
                     "group": g["group"], "confirmed": g["confirmed"], "rejected": g["rejected"],
                     "n": g["n"], "rate": g["rate"], "ci": g["ci"],
+                    "cluster_ci": g_cluster_ci, "cluster_weeks": g_cluster.get("clusters"),
                     "matched_base_rate": g_base["rate"], "lift_pp": (g["rate"] - g_base["rate"]) * 100.0
                     if (g["rate"] is not None and g_base["rate"] is not None) else None,
+                    "exploratory": True,
                 })
         log("")
         report["setups"][sid] = {
@@ -640,8 +690,9 @@ def cmd_validate(args) -> int:
     if args.replay:
         oos = setup_a_replay_oos(args.replay)
         report["oos_a"] = oos
-        log("## Setup A — 长历史回放（SPY/QQQ 2008–2025，gamma 层代理）")
+        log("## Setup A — 长历史回放（SPY/QQQ 2008–2025，gamma 层代理；研究级假设生成，非实盘统计）")
         log(f"- 样本：{oos['source_rows']} 行；区间 {oos['date_range'][0]} ~ {oos['date_range'][1]}；{oos['note']}")
+        log("- 注意：3 日窗口存在重叠、包含多个规则变体和分期比较，未做多重检验/交易成本校正；不能据此升级为实盘信号。")
         for key, v in oos["variants"].items():
             sm = v["summary"]
             ci_txt = ""
@@ -664,8 +715,9 @@ def cmd_validate(args) -> int:
     if getattr(args, "repriced_replay", None):
         rp = setup_a_repriced_oos(args.repriced_replay)
         report["oos_a_repriced"] = rp
-        log("## Setup A — 重定价长历史回放（SPY/QQQ，实盘同口径 primary flip，含 below_flip）")
+        log("## Setup A — 重定价长历史回放（SPY/QQQ，实盘同口径 primary flip，含 below_flip；研究级假设生成）")
         log(f"- 样本：{rp['source_rows']} 行；区间 {rp['date_range'][0]} ~ {rp['date_range'][1]}；{rp['note']}")
+        log("- 注意：3 日窗口重叠、多规则变体/分期比较未做多重检验与成本校正；代理规则不等同现场 A，不能据此升级为实盘信号。")
         log(f"- 位置分布：{rp.get('location_counts')}")
         for key, v in rp["variants"].items():
             sm = v["summary"]
@@ -742,7 +794,7 @@ def _activity_from_analytics(data_root: Path, ticker: str, session: str) -> list
     return out
 
 
-def _market_context(session: str | None = None) -> dict:
+def _market_context(session: str | None = None, data_root: str | None = None) -> dict:
     out = {"spy": None, "qqq": None, "vix": None, "fg_score": None, "fg_rating": None, "vol_environment": None}
     try:
         from src import data_fetcher as fetcher
@@ -779,6 +831,23 @@ def _market_context(session: str | None = None) -> dict:
         if fg:
             out["fg_score"] = fg.get("score")
             out["fg_rating"] = fg.get("rating")
+    except Exception:
+        pass
+    try:
+        from src.market_context import build_market_context
+
+        root = data_root or os.environ.get("OPTION_ALERT_DATA_ROOT") or str(Path(__file__).resolve().parent)
+        ctx = build_market_context(
+            "SPY", root, as_of=datetime.now().astimezone().date().isoformat(), allow_network=True
+        )
+        for k in (
+            "spy_return", "qqq_return", "vix_term_structure", "vix_term_ratio_3m",
+            "vix_term_percentile_1y", "vix9d", "vix3m", "vix6m", "vvix",
+            "vvix_percentile_1y", "skew_index", "skew_percentile_1y", "us10y",
+            "dxy", "dxy_return_1d",
+        ):
+            if ctx.get(k) is not None:
+                out[k] = ctx[k]
     except Exception:
         pass
     return out

@@ -3,9 +3,10 @@
 
 输出：thesis/event_context_features.jsonl
 每条：event_id, ticker, setup_id, created_at, as_of（使用的数据截止日）, 以及
-spy_return / qqq_return / sector_relative / sector_relative_pp / ticker_return /
+spy_return / qqq_return / sector_relative(1D/5D/20D 多窗口) / sector_relative_pp /
+sector_mapping_status / sector_etf / sector_return / ticker_return /
 vix / vix9d / vix3m / vix6m / vix_term_ratio_3m / vix_term_structure /
-vvix / skew_index / us10y / us5y / us3m / dxy / dxy_return_1d。
+vix_term_percentile_1y / vvix / skew_index / us10y / us5y / us3m / dxy / dxy_return_1d。
 
 时间纪律：早报（本地 <16:00）用上一交易日及之前的收盘数据（as_of=前一交易日），
 晚报（>=16:00）用当日收盘数据（as_of=当日）。只读本地 closes + context_history 缓存。
@@ -26,10 +27,14 @@ from src.market_context import build_market_context  # noqa: E402
 
 FIELDS = [
     "spy_return", "qqq_return", "sector_relative", "sector_relative_pp",
-    "sector_etf", "sector_return", "ticker_return",
+    "sector_relative_5d", "sector_relative_5d_pp",
+    "sector_relative_20d", "sector_relative_20d_pp",
+    "sector_mapping_status", "sector_etf", "sector_return", "ticker_return",
     "vix", "vix_return_1d", "vix9d", "vix3m", "vix6m",
     "vix_term_ratio_3m", "vix_term_structure",
-    "vvix", "skew_index", "us10y", "us5y", "us3m", "dxy", "dxy_return_1d",
+    "vix_term_percentile_1y", "vix_percentile_1y",
+    "vvix", "vvix_percentile_1y",
+    "skew_index", "skew_percentile_1y", "us10y", "us5y", "us3m", "dxy", "dxy_return_1d",
 ]
 
 

@@ -237,16 +237,21 @@ def append_chain_history(ticker, contracts, date=None, data_source=None, session
     - 2026-12-30 起：若传入 session（morning/evening），另存一份到
       data/chain_history/{ticker}/sessions/{date}_{session}.csv.gz，
       早报与晚报全链不再互相覆盖（sessions 子目录不被现有 glob 读取方误读）。
+    - 2026-12-31 起：每行附加 captured_at（精确抓取时间，含时区）与 session，
+      用于区分报价时点/陈旧程度，避免再用日期猜测抓取时间。
     - 字段：contractSymbol, strike, expiration, right, openInterest, volume,
-      bid, ask, last, mid, iv, delta, gamma, theta, vega, rho, dte, snapshot_date。
+      bid, ask, last, mid, iv, delta, gamma, theta, vega, rho, dte, snapshot_date,
+      captured_at, session。
     """
     d = date or _today()
+    captured_at = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     tdir = os.path.join(CHAIN_HISTORY_DIR, ticker)
     os.makedirs(tdir, exist_ok=True)
     path = os.path.join(tdir, f"{d}.csv.gz")
+    sess = _SESSION_ALIASES.get(str(session).strip()) if session else None
     rows = []
     for c in contracts:
-        row = {"snapshot_date": d}
+        row = {"snapshot_date": d, "captured_at": captured_at, "session": sess}
         if data_source:
             row["data_source"] = str(data_source).lower()
         for out_k, src_k, default in CHAIN_FULL_FIELDS:
@@ -257,7 +262,6 @@ def append_chain_history(ticker, contracts, date=None, data_source=None, session
         rows.append(row)
     df = pd.DataFrame(rows)
     df.to_csv(path, index=False, compression="gzip")
-    sess = _SESSION_ALIASES.get(str(session).strip()) if session else None
     if sess:
         sdir = os.path.join(tdir, "sessions")
         os.makedirs(sdir, exist_ok=True)

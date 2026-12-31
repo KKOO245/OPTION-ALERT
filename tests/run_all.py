@@ -54,6 +54,7 @@ MODULES = [
     "test_flow_proxy",
     "test_archive_schedule",
     "test_chain_archive",
+    "test_intraday_snapshot",
     "test_e2e_pipeline",
     "test_visual_report",
 ]

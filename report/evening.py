@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 from report.format import fmt
 from report.morning import (
     _activity_block,
+    _context_background_line,
     _data_as_of_line,
     _data_quality_line,
     _day_range,
@@ -135,6 +136,7 @@ def ticker_evening(
     lines: List[str] = [ticker_heading(ticker, snapshot.get("data_source"))]
     lines += _scorecard(morning, snapshot, key_level_status, setup_status, prev_close)
     lines += _options_block(snapshot)
+    lines += _context_background_line(snapshot)
     if setup_status:
         spread = _vix_spread_line(snapshot)
         if spread:
@@ -175,9 +177,17 @@ def render_evening(
     hm = (snapshot.get("created_at") or "")[11:16]
     lines = [f"# 期权晚报 {date}" + (f"（快照 {hm} ET）" if hm else ""), ""]
     if market:
-        snap_ve = (snapshot.get("context") or {}).get("vol_environment")
+        snap_ctx = snapshot.get("context") or {}
+        snap_ve = snap_ctx.get("vol_environment")
         if isinstance(snap_ve, dict):
             market = {**market, "vol_environment": snap_ve}
+        for k in (
+            "spy_return", "qqq_return", "vix_term_structure", "vix_term_ratio_3m",
+            "vix_term_percentile_1y", "vix9d", "vix3m", "vvix", "vvix_percentile_1y",
+            "skew_index", "skew_percentile_1y", "us10y", "dxy", "dxy_return_1d",
+        ):
+            if market.get(k) is None and snap_ctx.get(k) is not None:
+                market = {**market, k: snap_ctx[k]}
         lines += market_block(market)
         lines += _data_as_of_line(snapshot)
     if calendar:

@@ -551,6 +551,85 @@ def _data_quality_line(snapshot: Dict[str, Any]) -> Optional[str]:
     )
 
 
+_TERM_ZH = {
+    "CONTANGO": "正向（近月低于远月）",
+    "BACKWARDATION": "倒挂（近月高于远月）",
+    "FLAT": "平坦",
+}
+
+
+def _env_background_lines(market: Dict[str, Any]) -> List[str]:
+    """免费环境背景字段（仅描述波动/风险状态，不判方向）。"""
+    parts: List[str] = []
+    sr = market.get("spy_return")
+    qr = market.get("qqq_return")
+    if sr is not None or qr is not None:
+        rets = []
+        if sr is not None:
+            rets.append(f"SPY {float(sr) * 100:+.2f}%")
+        if qr is not None:
+            rets.append(f"QQQ {float(qr) * 100:+.2f}%")
+        parts.append("1D " + " / ".join(rets))
+    term = market.get("vix_term_structure")
+    ratio = market.get("vix_term_ratio_3m")
+    if term or ratio is not None:
+        t = f"VIX期限 {_TERM_ZH.get(term, term or 'N/A')}"
+        if ratio is not None:
+            t += f"（VIX/VIX3M {float(ratio):.3f}"
+            pct = market.get("vix_term_percentile_1y")
+            if pct is not None:
+                t += f"，近1年分位 {float(pct):.0f}%"
+            t += "）"
+        parts.append(t)
+    if market.get("vix9d") is not None and market.get("vix3m") is not None:
+        parts.append(f"VIX9D {float(market['vix9d']):.2f} / VIX3M {float(market['vix3m']):.2f}")
+    if market.get("vvix") is not None:
+        t = f"VVIX {float(market['vvix']):.1f}"
+        pct = market.get("vvix_percentile_1y")
+        if pct is not None:
+            t += f"（近1年分位 {float(pct):.0f}%）"
+        parts.append(t)
+    if market.get("skew_index") is not None:
+        t = f"SKEW {float(market['skew_index']):.1f}"
+        pct = market.get("skew_percentile_1y")
+        if pct is not None:
+            t += f"（近1年分位 {float(pct):.0f}%）"
+        parts.append(t)
+    if market.get("us10y") is not None:
+        parts.append(f"10Y {float(market['us10y']):.2f}%")
+    if market.get("dxy") is not None:
+        t = f"DXY {float(market['dxy']):.2f}"
+        dr = market.get("dxy_return_1d")
+        if dr is not None:
+            t += f"（1D {float(dr) * 100:+.2f}%）"
+        parts.append(t)
+    if not parts:
+        return []
+    return [
+        "环境背景（描述性，不判方向）: " + " ｜ ".join(parts),
+        "⇒ 以上仅描述波动/风险状态，不预测涨跌方向，不进入 Direction Edge。",
+    ]
+
+
+def _context_background_line(snapshot: Dict[str, Any]) -> List[str]:
+    """单标的相对板块强弱（多窗口描述；无可靠代理明确 N/A，不作方向信号）。"""
+    ctx = snapshot.get("context") or {}
+    status = ctx.get("sector_mapping_status")
+    parts: List[str] = []
+    if status == "NO_SECTOR_PROXY":
+        parts.append("相对板块 N/A（无可靠板块代理）")
+    elif ctx.get("sector_etf") and ctx.get("sector_relative_pp") is not None:
+        wins = [f"1D {float(ctx['sector_relative_pp']):+.2f}pp"]
+        if ctx.get("sector_relative_5d_pp") is not None:
+            wins.append(f"5D {float(ctx['sector_relative_5d_pp']):+.2f}pp")
+        if ctx.get("sector_relative_20d_pp") is not None:
+            wins.append(f"20D {float(ctx['sector_relative_20d_pp']):+.2f}pp")
+        parts.append(f"相对 {ctx['sector_etf']} " + " / ".join(wins))
+    if not parts:
+        return []
+    return ["环境背景（描述性，不判方向）: " + " ｜ ".join(parts)]
+
+
 def market_block(market: Optional[Dict[str, Any]]) -> List[str]:
     """市场环境块（整份报告只出现一次）。"""
     if not market:
@@ -588,6 +667,7 @@ def market_block(market: Optional[Dict[str, Any]]) -> List[str]:
         lines.extend(_occ_macro_lines())
         lines.append("")
         lines.append("⇒ VIX ↑ = SPX 期权隐含的近 30 日预期波动率上升；不判方向，不进入 Direction Edge。")
+        lines.extend(_env_background_lines(market))
         if label == "INSUFFICIENT_DATA":
             lines.append("⚠️ Vol Regime unavailable: rule evaluation incomplete.")
         lines.append("")
@@ -602,6 +682,7 @@ def market_block(market: Optional[Dict[str, Any]]) -> List[str]:
     if fg is not None:
         m.append(f"CNN 恐惧贪婪 {fg}{'（' + str(fg_rating) + '）' if fg_rating else ''}")
     out = ["市场背景： " + " ｜ ".join(m)] if m else []
+    out.extend(_env_background_lines(market))
     out.extend(_occ_macro_lines())
     if out:
         out.append("")
@@ -1053,6 +1134,7 @@ def ticker_morning(
             )
         lines.append("")
     lines += _options_block(snapshot)
+    lines += _context_background_line(snapshot)
     if setup_status:
         spread = _vix_spread_line(snapshot)
         if spread:
@@ -1088,9 +1170,17 @@ def render_morning(
     hm = (snapshot.get("created_at") or "")[11:16]
     lines = [f"# 期权晨报 {date}" + (f"（快照 {hm} ET）" if hm else ""), ""]
     if market:
-        snap_ve = (snapshot.get("context") or {}).get("vol_environment")
+        snap_ctx = snapshot.get("context") or {}
+        snap_ve = snap_ctx.get("vol_environment")
         if isinstance(snap_ve, dict):
             market = {**market, "vol_environment": snap_ve}
+        for k in (
+            "spy_return", "qqq_return", "vix_term_structure", "vix_term_ratio_3m",
+            "vix_term_percentile_1y", "vix9d", "vix3m", "vvix", "vvix_percentile_1y",
+            "skew_index", "skew_percentile_1y", "us10y", "dxy", "dxy_return_1d",
+        ):
+            if market.get(k) is None and snap_ctx.get(k) is not None:
+                market = {**market, k: snap_ctx[k]}
         lines += market_block(market)
         lines += _data_as_of_line(snapshot)
     if calendar:
