@@ -50,7 +50,12 @@ MODULES = [
     "test_validation",
     "test_eval_autoload",
     "test_validation_reports",
+    "test_context_and_archive",
+    "test_flow_proxy",
+    "test_archive_schedule",
+    "test_chain_archive",
     "test_e2e_pipeline",
+    "test_visual_report",
 ]
 
 

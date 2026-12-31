@@ -517,6 +517,12 @@ def _archive_run_artifacts(
             "unverified": bad, "stamp": stamp, "stamp_source": stamp_src}
 
 
+def _radar_statuses(data_root: Path, loaded: list) -> dict:
+    """每个标的的机械检查状态（与可视化报告共用 engine.radar_status）。"""
+    from engine.radar_status import radar_statuses
+    return radar_statuses(data_root, loaded)
+
+
 def main() -> int:
     _utf8()
     ap = argparse.ArgumentParser(description="发送期权简报到 Discord（多标的）")
@@ -604,6 +610,7 @@ def main() -> int:
             data_root, t, day, interest, spot=(snap.get("spot") or None)
         )
     state = _load_state(data_root)
+    radar_statuses = _radar_statuses(data_root, loaded)
     pending_all: list = []
     resolved_all: list = []
     text, pending_all, resolved_all = render_digest_with_state(
@@ -613,6 +620,7 @@ def main() -> int:
         full_tickers=full_tickers,
         chain_data=chain_map,
         prior_state=state,
+        radar_statuses=radar_statuses,
     )
     if args.dry_run:
         print(text)

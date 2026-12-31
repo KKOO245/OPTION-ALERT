@@ -324,8 +324,72 @@ def _risk_items(snap: Dict[str, Any]) -> List[str]:
     return out
 
 
+def _radar_line(radar: Optional[Dict[str, Any]]) -> str:
+    """机会雷达：只显示机械检查结果，不做方向判断。
+
+    radar 由调用方（send_brief）传入：
+      checked: 检查过的 Setup 列表；triggered: [{setup_id, card}]；
+      event_window: {flags, window_days}；error: 可选。
+    """
+    if not radar:
+        return (
+            "🟢 **机会雷达：未接入 Setup 检测**。"
+            "本简报未收到机械检查结果（不代表无触发）。"
+        )
+    if radar.get("error"):
+        return (
+            f"🟢 **机会雷达：检测失败**。{radar['error']}（不代表无触发）。"
+        )
+    ew = radar.get("event_window") or {}
+    flags = ew.get("flags") or []
+    wd = ew.get("window_days")
+    if flags == ["CLEAN"]:
+        ew_txt = f"CLEAN（未来 {wd} 个自然日无宏观/财报窗口）" if wd else "CLEAN"
+    elif flags:
+        ew_txt = "、".join(str(x) for x in flags) + (f"（窗口 {wd} 个自然日）" if wd else "")
+    else:
+        ew_txt = "未提供"
+    trig = radar.get("triggered") or []
+    checked = radar.get("checked") or []
+    if not trig:
+        names = "/".join(str(x) for x in checked) if checked else "—"
+        return (
+            f"🟢 **机会雷达：空**。机械检查 {len(checked) or '—'} 个 Setup（{names}）均未触发；"
+            f"事件窗口：{ew_txt}。"
+        )
+    parts = []
+    for item in trig:
+        sid = item.get("setup_id", "?")
+        card = item.get("card") or {}
+        if card and card.get("n") is not None:
+            seg = f"Setup {sid}："
+            rate = card.get("rate")
+            ci = card.get("ci") or (None, None)
+            base = card.get("matched_base_rate")
+            lift = card.get("lift_pp")
+            if rate is not None:
+                seg += f"命中率 {rate * 100:.1f}%"
+            if ci and ci[0] is not None:
+                seg += f"（聚类稳健 95% CI {ci[0] * 100:.1f}%–{ci[1] * 100:.1f}%）"
+            if base is not None:
+                seg += f"｜同标的×月基率 {base * 100:.1f}%"
+            if lift is not None:
+                seg += f"｜超额 {lift:+.1f}pp"
+            seg += f"｜{card.get('evidence') or '观察级（不可作为信号）'}"
+            parts.append(seg)
+        else:
+            parts.append(f"Setup {sid}：验证卡不可用（未达验证资格，不可作为信号）")
+    return (
+        "🟠 **机会雷达：观察（Setup 已触发，未达验证资格，不可作为信号）**。"
+        + "；".join(parts) + f"。事件窗口：{ew_txt}。"
+    )
+
+
 def _risk_opportunity(
-    snap: Dict[str, Any], session: str = "morning", ticker: str = "QQQ"
+    snap: Dict[str, Any],
+    session: str = "morning",
+    ticker: str = "QQQ",
+    radar: Optional[Dict[str, Any]] = None,
 ) -> List[str]:
     """🔴 风险 / 🟢 机会：结论行（规则层）。
 
@@ -458,11 +522,8 @@ def _risk_opportunity(
             "结构参考将快速迁移到下一档（仅结算机制参考，不作方向）。"
         )
 
-    # 5) 机会雷达（固定占位；Setup/事件窗口由上层日历层接入）
-    lines.append(
-        "🟢 **机会雷达：空**。规则层无 Setup 触发；事件窗口/宏观叙事需日历层接入"
-        "（固定占位，非结论）。"
-    )
+    # 5) 机会雷达：机械检查状态（Setup 检测 + 事件窗口标记，不做方向分析）
+    lines.append(_radar_line(radar))
     return lines[:6]
 
 
@@ -1302,6 +1363,7 @@ def _full_block_parts(
     ticker: str,
     chain: Optional[Dict[str, Any]],
     prior_state: Optional[Dict[str, Any]],
+    radar: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[str], List[Dict[str, Any]], List[str]]:
     """QQQ 完整区块。返回 (行, 新增待兑现条件, 已结算的旧条件 key)。"""
     date_str, _ts = _parse_created(snap.get("created_at"))
@@ -1321,7 +1383,7 @@ def _full_block_parts(
     confirm_lines, resolved, confirmed = _eval_prior_signals(snap, chain, prior_state, ticker)
     trend = _expiry_trend_lines(snap, chain, session, force_exps=confirmed)
     pending = _pending_signals(snap, chain, session, ticker, force_exps=confirmed)
-    generic = _risk_opportunity(snap, session=session, ticker=ticker)
+    generic = _risk_opportunity(snap, session=session, ticker=ticker, radar=radar)
     generic = [
         g for g in generic
         if not any(k in g for k in ("信息缺口", "明日 ", "结构锚", "Regime", "GEX", "Flip"))
@@ -1374,10 +1436,13 @@ def render_ticker_block_with_state(
     full: bool = False,
     chain: Optional[Dict[str, Any]] = None,
     prior_state: Optional[Dict[str, Any]] = None,
+    radar: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, List[Dict[str, Any]], List[str]]:
     """单标的区块；完整档返回 (文本, 新增待兑现条件, 已结算 key)。"""
     if full:
-        lines, pending, resolved = _full_block_parts(snap, session, ticker, chain, prior_state)
+        lines, pending, resolved = _full_block_parts(
+            snap, session, ticker, chain, prior_state, radar=radar
+        )
         return "\n".join(lines), pending, resolved
     date_str, _ts = _parse_created(snap.get("created_at"))
     sess_zh = "晨" if session == "morning" else "晚"
@@ -1397,10 +1462,12 @@ def render_ticker_block(
     full: bool = False,
     chain: Optional[Dict[str, Any]] = None,
     prior_state: Optional[Dict[str, Any]] = None,
+    radar: Optional[Dict[str, Any]] = None,
 ) -> str:
     """多标的摘要里的单个标的区块（兼容旧调用，仅返回文本）。"""
     text, _p, _r = render_ticker_block_with_state(
-        snap, session=session, ticker=ticker, full=full, chain=chain, prior_state=prior_state
+        snap, session=session, ticker=ticker, full=full, chain=chain,
+        prior_state=prior_state, radar=radar
     )
     return text
 
@@ -1466,8 +1533,12 @@ def render_digest_with_state(
     full_tickers: Optional[List[str]] = None,
     chain_data: Optional[Dict[str, Any]] = None,
     prior_state: Optional[Dict[str, Any]] = None,
+    radar_statuses: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[str, List[Dict[str, Any]], List[str]]:
-    """合并多标的摘要；返回 (文本, 新增待兑现条件, 已结算 key)。"""
+    """合并多标的摘要；返回 (文本, 新增待兑现条件, 已结算 key)。
+
+    radar_statuses: 标的 → 机会雷达状态（Setup 检测结果 + 事件窗口标记）。
+    """
     full_set = {t.upper() for t in (full_tickers or ["QQQ"])}
     sess_zh = "晨报简报" if session == "morning" else "晚报简报"
     blocks = []
@@ -1475,6 +1546,7 @@ def render_digest_with_state(
     resolved_all: List[str] = []
     for t, snap in snapshots:
         full = t.upper() in full_set
+        radar = (radar_statuses or {}).get(t.upper())
         if full:
             txt, pending, resolved = render_ticker_block_with_state(
                 snap,
@@ -1483,6 +1555,7 @@ def render_digest_with_state(
                 full=True,
                 chain=(chain_data or {}).get(t.upper()),
                 prior_state=prior_state,
+                radar=radar,
             )
             pending_all += pending
             resolved_all += resolved
@@ -1492,6 +1565,7 @@ def render_digest_with_state(
                 render_ticker_block(
                     snap, session=session, ticker=t, full=False,
                     chain=(chain_data or {}).get(t.upper()),
+                    radar=radar,
                 )
             )
     head = f"# 📋 期权简报（多标的·{sess_zh}）{date_str}".rstrip()
@@ -1507,6 +1581,7 @@ def render_digest(
     date_str: str = "",
     full_tickers: Optional[List[str]] = None,
     chain_data: Optional[Dict[str, Any]] = None,
+    radar_statuses: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> str:
     """兼容旧调用（无跨日状态），仅返回文本。"""
     text, _p, _r = render_digest_with_state(
@@ -1516,6 +1591,7 @@ def render_digest(
         full_tickers=full_tickers,
         chain_data=chain_data,
         prior_state=None,
+        radar_statuses=radar_statuses,
     )
     return text
 

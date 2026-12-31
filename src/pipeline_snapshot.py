@@ -44,7 +44,7 @@ def main() -> int:
     contracts, spot, source = fetcher.fetch_chain(ticker)
     # 手动测试的 ticker 同样按日存档（含不在报告里的标的）
     try:
-        storage.append_chain_history(ticker, contracts)
+        storage.append_chain_history(ticker, contracts, session=args.session)
     except Exception as e:
         print(f"[警告] {ticker} 链快照存档失败: {e}")
     ohlc = fetcher.fetch_ohlc_yfinance(ticker)
@@ -89,9 +89,17 @@ def main() -> int:
         )
     except Exception as e:
         print(f"[警告] forward structure 构建失败: {e}")
+    _mkt_ctx = None
+    try:
+        from src.market_context import build_market_context
+
+        _mkt_ctx = build_market_context(ticker, args.data_root, as_of=created_at[:10])
+    except Exception as e:  # noqa: BLE001
+        print(f"[警告] 市场上下文补全失败: {e}")
     snap = build_snapshot(
         ticker, args.session, m, spot, created_at,
         analytics_rows=rows, thresholds=thresholds, source=source,
+        context=_mkt_ctx,
         vol_environment=vol_environment,
         forward_structure=forward,
     )

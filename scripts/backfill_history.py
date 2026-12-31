@@ -612,10 +612,11 @@ def _spot_series(t: str) -> pd.Series:
     if f.exists() and f.stat().st_size > 0:
         df = pd.read_csv(f, compression="gzip")
         dc = df.columns
+        # 优先 created：stock_eod 历史文件可能含全空/部分填充的 date 列，用它做索引会产生重复 NaT
         date_col = (
-            "date"
-            if "date" in dc
-            else ("created" if "created" in dc else dc[0])
+            "created"
+            if "created" in dc
+            else ("date" if "date" in dc else dc[0])
         )
         close_col = "close" if "close" in dc else ("last" if "last" in dc else dc[-1])
         s = pd.to_numeric(df[close_col], errors="coerce")

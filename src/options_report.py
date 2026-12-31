@@ -415,7 +415,7 @@ def main():
             # 必须在 _fill_activity_volumes 之后：yfinance 补到的量/最新价也要进存档。
             try:
                 storage.append_chain_history(ticker, contracts, date=now.date().isoformat(),
-                                            data_source=source)
+                                            data_source=source, session=session_name)
             except Exception as e:
                 print(f"[警告] {ticker} 链快照存档失败（不影响报告）: {e}")
             try:
@@ -564,10 +564,18 @@ def main():
                         }
                 except Exception as e:
                     print(f"[警告] {ticker} event_flag 构建失败（不影响报告）: {e}")
+                _mkt_ctx = None
+                try:
+                    from src.market_context import build_market_context
+
+                    _mkt_ctx = build_market_context(ticker, BASE_DIR, as_of=now.date().isoformat())
+                except Exception as e:  # noqa: BLE001
+                    print(f"[警告] {ticker} 市场上下文补全失败（不影响报告）: {e}")
                 snap = build_snapshot(
                     ticker, session_name, m, spot,
                     now.isoformat(timespec="seconds"),
                     analytics_rows=hist_rows, source=source,
+                    context=_mkt_ctx,
                     vol_environment=vol_environment,
                     forward_structure=forward,
                     full_chain=full_chain,
@@ -643,7 +651,7 @@ def main():
                     max_age_hours=float(_dfr.get("max_age_hours", 72.0)),
                 )
                 storage.append_chain_history(t, contracts, date=now.date().isoformat(),
-                                            data_source=arch_meta.get("source"))
+                                            data_source=arch_meta.get("source"), session=session_name)
                 print(f"[存档] {t}: {len(contracts)} 条全字段链已存档", flush=True)
             except Exception as e:
                 print(f"[警告] 存档 {t} 抓取失败（跳过，下次重试）: {e}", flush=True)

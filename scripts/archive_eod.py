@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""OPTION-ALERT 定期归档脚本（两周一次，周六 10:30 由 Windows 计划任务触发）
+"""OPTION-ALERT 定期归档脚本（每日 19:00 由 Windows 计划任务触发；整库备份每 14 天、IV 全量重算每 7 天）
 
 职责（全部自动）：
   1) 拉取上次归档以来的 ThetaData EOD 全链 → 写入 SQLite 研究档案
      + 保存原始分块（供 IV 转换读取，同一存储）
   2) 归档前自查 data/closes：不通过就先按缺口补齐，再复检（结果进摘要与弹窗）
-  3) 重算 data/iv_history（复用 backfill_history --convert；现货缺口读 data/closes）
+  3) 按周期（默认 7 天）全量重算 data/iv_history（复用 backfill_history --convert --force；
+     其他日期跳过以节省时间；现货缺口读 data/closes）
   4) 把每日合约快照（data/chain_history）并入 SQLite（chain_oi_daily 表）
   5) git 提交推送（先 pull --rebase --autostash 防冲突/脏工作区）
   6) 备份：SQLite 拷贝到备份目录 + 摘要文件（保留最近 8 份）
@@ -31,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
+import json
 import os
 import shutil
 import sqlite3
@@ -69,8 +71,17 @@ CHAIN_ARCHIVE_BACKUP = Path(
 )
 
 
+LOG_PATH = REPO_ROOT / "scripts" / "archive_eod.log"
+
+
 def _log(msg: str) -> None:
-    print(f"[archive] {msg}", flush=True)
+    line = f"[archive] {msg}"
+    print(line, flush=True)
+    try:
+        with LOG_PATH.open("a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} {line}\n")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _tickers() -> list[str]:
@@ -410,7 +421,16 @@ def _ingest_chain_history(conn: sqlite3.Connection, hist_dir: Path | None = None
         return 0
     total = 0
     full_total = 0
+    # 增量：旧文件已入库的直接跳过（每天触发时避免重复解压全部历史链档）
+    try:
+        max_oi = conn.execute("SELECT MAX(date) FROM chain_oi_daily").fetchone()[0] or ""
+        max_full = conn.execute("SELECT MAX(date) FROM chain_full_daily").fetchone()[0] or ""
+        cutoff = min(max_oi, max_full) if (max_oi and max_full) else ""
+    except Exception:  # noqa: BLE001
+        cutoff = ""
     for f in sorted(hist_dir.glob("*/*.csv.gz")):
+        if cutoff and f.name[:10] < cutoff:
+            continue
         try:
             df = pd.read_csv(f, compression="gzip")
         except Exception as e:  # noqa: BLE001
@@ -465,6 +485,50 @@ def _ingest_chain_history(conn: sqlite3.Connection, hist_dir: Path | None = None
     if total:
         conn.commit()
     return total, full_total
+
+
+def _last_iv_full_rebuild_date(conn: sqlite3.Connection) -> datetime.date | None:
+    row = conn.execute("SELECT value FROM meta WHERE key='last_iv_full_rebuild_date'").fetchone()
+    if row:
+        try:
+            return datetime.date.fromisoformat(row[0])
+        except ValueError:
+            pass
+    return None
+
+
+def _iv_rebuild_due(
+    last: datetime.date | None,
+    interval_days: int = 7,
+    today: datetime.date | None = None,
+) -> tuple[bool, str]:
+    """IV 历史全量重算是否到期：默认距上次全量重算满 7 天（每日触发检查）。"""
+    today = today or datetime.date.today()
+    if last is None:
+        return True, "无历史 IV 全量重算记录"
+    age = (today - last).days
+    return age >= interval_days, f"上次 IV 全量重算 {last.isoformat()}（{age} 天前，周期 {interval_days} 天）"
+
+
+def _latest_backup_date() -> datetime.date | None:
+    files = sorted(BACKUP_DIR.glob("options_eod_*.db"))
+    if not files:
+        return None
+    try:
+        ds = files[-1].stem.split("_")[-1]
+        return datetime.date(int(ds[:4]), int(ds[4:6]), int(ds[6:8]))
+    except ValueError:
+        return None
+
+
+def _backup_due(interval_days: int = 14, today: datetime.date | None = None) -> tuple[bool, str]:
+    """整库备份是否到期：默认距最近一份 options_eod_YYYYMMDD.db 满 14 天（每天触发检查）。"""
+    latest = _latest_backup_date()
+    today = today or datetime.date.today()
+    if latest is None:
+        return True, "无历史备份"
+    age = (today - latest).days
+    return age >= interval_days, f"上次整库备份 {latest.isoformat()}（{age} 天前，周期 {interval_days} 天）"
 
 
 def _backup(summary: str) -> str:
@@ -534,6 +598,32 @@ def _mirror_chain_archive() -> str:
     return msg + f" → {dst}"
 
 
+def _archive_prune_chain_history() -> str:
+    """调用链存档安全归档/清理（保留最近 60 个交易日；失败只记录不阻断归档）。"""
+    script = REPO_ROOT / "scripts" / "chain_history_archive.py"
+    if not script.exists():
+        return "链归档清理：脚本不存在，跳过"
+    try:
+        pr = subprocess.run(
+            [PYTHON, str(script)], cwd=REPO_ROOT, capture_output=True, text=True,
+            encoding="utf-8", errors="replace",
+        )
+    except Exception as e:  # noqa: BLE001
+        return f"链归档清理异常: {e}"
+    if pr.returncode != 0:
+        return f"链归档清理失败 rc={pr.returncode}: {(pr.stderr or pr.stdout).strip()[-200:]}"
+    try:
+        rep = json.loads((REPO_ROOT / "thesis" / "chain_prune_report.json").read_text(encoding="utf-8"))
+        months = {m: f"files={v.get('files')}/del={v.get('safe_to_delete')}/verified={v.get('verified')}" for m, v in (rep.get("months") or {}).items()}
+        return (
+            f"链归档清理：cutoff={rep.get('cutoff_date')} 候选={rep.get('candidate_files')} "
+            f"库校验通过={rep.get('db_verified_files')} 阻止={len(rep.get('blocked') or [])} "
+            f"删除={len(rep.get('deleted') or [])} 月份={months} git={rep.get('git', '未执行')}"
+        )
+    except Exception as e:  # noqa: BLE001
+        return f"链归档清理执行完成但读报告失败: {e}"
+
+
 def _popup(title: str, msg: str) -> None:
     """弹窗由独立子进程显示：归档脚本立即退出，计划任务不会被阻塞。
     （阻塞弹窗会导致任务一直"运行中"，下次归档无法触发。）"""
@@ -557,6 +647,11 @@ def main() -> None:
         pass
     p = argparse.ArgumentParser(description="OPTION-ALERT 定期归档")
     p.add_argument("--backup-only", action="store_true", help="只做备份")
+    p.add_argument("--force-backup", action="store_true", help="本次强制执行整库备份（忽略 14 天周期）")
+    p.add_argument("--backup-interval-days", type=int, default=14,
+                   help="整库备份周期（天）；每日触发时据此判断是否拷贝整库")
+    p.add_argument("--iv-full-interval-days", type=int, default=7,
+                   help="data/iv_history 全量重算周期（天）；未到期则跳过，默认 7 天")
     p.add_argument("--no-push", action="store_true", help="不推送 git（仅本地更新）")
     p.add_argument("--refresh-prices", action="store_true",
                    help="额外用 yfinance 重建 data/closes 全历史（默认不做：closes 归每日 workflow）")
@@ -567,6 +662,7 @@ def main() -> None:
     end = today - datetime.timedelta(days=1)  # EOD 有 1 天延迟
     conn = _connect()
     last = _last_archive_date(conn)
+    last_iv = _last_iv_full_rebuild_date(conn)
     conn.close()
     start = max(last + datetime.timedelta(days=1), end - datetime.timedelta(days=45))
     _log(f"标的({len(tickers)}) | 归档窗口 {start} ~ {end}（上次归档 {last}）")
@@ -589,11 +685,28 @@ def main() -> None:
             summary_parts.append(f"失败: {', '.join(fails)}")
         if args.refresh_prices:
             _run_backfill(["prices"])
-        subprocess.run(
-            [PYTHON, str(REPO_ROOT / "scripts" / "backfill_history.py"), "--convert", "--force"],
-            cwd=REPO_ROOT,
-            check=False,
-        )
+        iv_due, iv_why = _iv_rebuild_due(last_iv, args.iv_full_interval_days, today)
+        if iv_due:
+            _log(f"IV 全量重算开始：{iv_why}")
+            cp = subprocess.run(
+                [PYTHON, str(REPO_ROOT / "scripts" / "backfill_history.py"), "--convert", "--force"],
+                cwd=REPO_ROOT,
+                check=False,
+            )
+            if cp.returncode == 0:
+                conn_iv = _connect()
+                conn_iv.execute(
+                    "INSERT OR REPLACE INTO meta(key,value) VALUES('last_iv_full_rebuild_date',?)",
+                    (today.isoformat(),),
+                )
+                conn_iv.commit()
+                conn_iv.close()
+                summary_parts.append("IV全量重算已执行")
+            else:
+                summary_parts.append(f"IV全量重算失败(exit={cp.returncode})")
+        else:
+            _log(f"IV 全量重算未到期：{iv_why}，跳过")
+            summary_parts.append("IV全量重算跳过")
         if not args.no_push:
             summary_parts.append(_git_commit_push())
     # 更新进度：成功→end；部分失败→回退 7 天（下次重补重叠窗口）；完全失败/无数据→不动
@@ -610,11 +723,20 @@ def main() -> None:
     conn.close()
 
     summary = " | ".join(summary_parts) if summary_parts else "（无新增）"
-    bk = _backup(f"归档 {end} | {summary}\n标的: {', '.join(tickers)}\n")
+    due, why = _backup_due(args.backup_interval_days)
+    did_backup = bool(args.backup_only or args.force_backup or due)
+    if did_backup:
+        bk = _backup(f"归档 {end} | {summary}\n标的: {', '.join(tickers)}\n")
+    else:
+        bk = f"整库备份未到期：{why}（本次仅增量入库，跳过整库拷贝）"
     cm = _mirror_chain_archive()
+    pr = _archive_prune_chain_history()
+    summary = summary + " | " + pr
     final = f"归档完成（数据截至 {end}）\n{summary}\n{bk}\n{cm}"
     _log(final)
-    _popup("OPTION-ALERT 数据归档", final)
+    # 每天触发时不再每天弹窗：只在做了整库备份或出现失败时弹窗
+    if did_backup or "失败" in summary:
+        _popup("OPTION-ALERT 数据归档", final)
 
 
 if __name__ == "__main__":

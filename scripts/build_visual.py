@@ -1,0 +1,182 @@
+# -*- coding: utf-8 -*-
+"""生成可视化报告（单标的 HTML，自包含）。
+
+用法（仓库根目录执行）：
+  python scripts/build_visual.py --date 2026-12-30 --session morning
+  python scripts/build_visual.py --date 2026-12-28 --session both --tickers SPY,QQQ --out outputs/visual
+
+数据源：analytics/daily/<date>/<TICKER>_<session>.json（与简报同源）。
+Setup 机械检查：engine.radar_status（与简报共用同一分析函数）。
+标的名单默认读取 config/brief_tickers.txt（只读，绝不写入）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from report.visual import render_visual  # noqa: E402
+from engine.radar_status import radar_statuses  # noqa: E402
+
+
+def _utf8() -> None:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+
+
+def _load_tickers(data_root: Path, override: Optional[str]) -> List[str]:
+    """标的名单：--tickers 覆盖 > config/brief_tickers.txt > 默认 QQQ。只读。"""
+    if override:
+        return [t.strip().upper() for t in override.split(",") if t.strip()]
+    cfg = Path(data_root) / "config" / "brief_tickers.txt"
+    out: List[str] = []
+    if cfg.exists():
+        for line in cfg.read_text(encoding="utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line:
+                out.append(line.upper())
+    return out or ["QQQ"]
+
+
+def _dt_key(created: Any) -> float:
+    try:
+        return datetime.fromisoformat(str(created)).timestamp()
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _is_trading_day(day: str):
+    try:
+        src_dir = ROOT / "src"
+        if str(src_dir) not in sys.path:
+            sys.path.insert(0, str(src_dir))
+        from market_calendar import is_trading_day
+        return bool(is_trading_day(day))
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _load_history(
+    data_root: Path,
+    ticker: str,
+    current: Dict[str, Any],
+    limit: int = 6,
+) -> List[Dict[str, Any]]:
+    """取当前快照之前、同一标的最多 limit 场历史快照（按时间升序，不含当前）。"""
+    base = Path(data_root) / "analytics" / "daily"
+    cur_day = str(current.get("created_at") or "")[:10]
+    cur_key = _dt_key(current.get("created_at"))
+    found: List[Dict[str, Any]] = []
+    if not base.exists():
+        return []
+    for day_dir in sorted(base.iterdir()):
+        if not day_dir.is_dir():
+            continue
+        day = day_dir.name
+        if day > cur_day or not _is_trading_day(day):
+            continue
+        for sess in ("morning", "evening"):
+            p = day_dir / f"{ticker.upper()}_{sess}.json"
+            if not p.exists():
+                continue
+            try:
+                snap = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            if _dt_key(snap.get("created_at")) < cur_key:
+                found.append(snap)
+    found.sort(key=lambda s: _dt_key(s.get("created_at")))
+    return found[-limit:] if limit > 0 else []
+
+
+def _latest_day(data_root: Path) -> Optional[str]:
+    base = Path(data_root) / "analytics" / "daily"
+    if not base.exists():
+        return None
+    days = sorted(d.name for d in base.iterdir() if d.is_dir())
+    return days[-1] if days else None
+
+
+def main() -> int:
+    _utf8()
+    ap = argparse.ArgumentParser(description="生成期权可视化报告（单标的 HTML）")
+    ap.add_argument("--date", default=None, help="YYYY-MM-DD；默认取最新快照日期")
+    ap.add_argument("--session", choices=["morning", "evening", "both"], default="both")
+    ap.add_argument("--tickers", default=None, help="逗号分隔；默认读 config/brief_tickers.txt")
+    ap.add_argument("--out", default=None, help="输出根目录（默认 outputs/visual）")
+    ap.add_argument("--limit-history", type=int, default=6, help="时间对比最多取几场历史快照")
+    ap.add_argument("--data-root", default=None, help="数据根目录（默认仓库根）")
+    args = ap.parse_args()
+
+    data_root = Path(args.data_root) if args.data_root else ROOT
+    out_root = Path(args.out) if args.out else (ROOT / "outputs" / "visual")
+    day = args.date or _latest_day(data_root)
+    if not day:
+        print("无任何快照日期")
+        return 1
+
+    tickers = _load_tickers(data_root, args.tickers)
+    sessions = ["morning", "evening"] if args.session == "both" else [args.session]
+    base = Path(data_root) / "analytics" / "daily" / day
+
+    total = 0
+    for session in sessions:
+        loaded: List[tuple] = []
+        skipped: List[str] = []
+        for t in tickers:
+            p = base / f"{t}_{session}.json"
+            if not p.exists():
+                skipped.append(t)
+                continue
+            try:
+                snap = json.loads(p.read_text(encoding="utf-8"))
+            except Exception as e:  # noqa: BLE001
+                print(f"[跳过] {t} {session} 快照读取失败：{e}")
+                skipped.append(t)
+                continue
+            snap_day = str(snap.get("created_at") or "")[:10]
+            if snap_day != day:
+                skipped.append(t)
+                continue
+            loaded.append((t, snap))
+        if not loaded:
+            if skipped:
+                print(f"[{day} {session}] 无快照标的（跳过 {len(skipped)} 个）")
+            continue
+
+        radar = radar_statuses(data_root, loaded)
+        out_dir = out_root / day / session
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for t, snap in loaded:
+            hist = _load_history(data_root, t, snap, limit=args.limit_history)
+            trail = (hist + [snap]) if hist else [snap]
+            try:
+                doc = render_visual(snap, ticker=t, history=trail, radar=radar.get(t.upper()))
+            except Exception as e:  # noqa: BLE001
+                print(f"[失败] {t} {session}：{e}")
+                continue
+            out_path = out_dir / f"{t}.html"
+            out_path.write_text(doc, encoding="utf-8")
+            total += 1
+            print(f"[生成] {out_path}（历史 {len(hist)} 场）")
+        if skipped:
+            print(f"[{day} {session}] 跳过无快照：{', '.join(skipped)}")
+    if total == 0:
+        print("未生成任何报告")
+        return 1
+    print(f"完成：{total} 份 → {out_root / day}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

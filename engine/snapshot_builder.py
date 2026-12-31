@@ -558,6 +558,11 @@ def _build_context(
         vix_block = vol_environment.get("vix") or {}
         if vix_block.get("value") is not None and ctx["vix"] is None:
             ctx["vix"] = _num(vix_block.get("value"))
+    # 保留免费市场上下文扩展字段（VIX 期限结构/利率/美元/相对强弱等），不丢弃未知键
+    if isinstance(context, dict):
+        for k, v in context.items():
+            if k not in ctx:
+                ctx[k] = v
     return ctx
 
 

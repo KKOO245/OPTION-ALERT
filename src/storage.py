@@ -227,14 +227,18 @@ CHAIN_FULL_FIELDS = [
 ]
 
 
-def append_chain_history(ticker, contracts, date=None, data_source=None):
+_SESSION_ALIASES = {"morning": "morning", "evening": "evening", "早报": "morning", "晚报": "evening"}
+
+
+def append_chain_history(ticker, contracts, date=None, data_source=None, session=None):
     """把当天全量合约快照【全字段】永久存档（data/chain_history/{ticker}/{date}.csv.gz）。
 
-    - 一天一个文件；同一日期再次写入（如晚报重跑/补跑）以最后一次为准。
+    - 主文件 {date}.csv.gz 保持“同一日期最后一次写入为准”（兼容所有现有读取方）。
+    - 2026-12-30 起：若传入 session（morning/evening），另存一份到
+      data/chain_history/{ticker}/sessions/{date}_{session}.csv.gz，
+      早报与晚报全链不再互相覆盖（sessions 子目录不被现有 glob 读取方误读）。
     - 字段：contractSymbol, strike, expiration, right, openInterest, volume,
       bid, ask, last, mid, iv, delta, gamma, theta, vega, rho, dte, snapshot_date。
-    - 对所有经过管线的 ticker 生效，包括存档名单、手动测试、不在报告里的标的。
-    - 原始 gz 保留在 git；本地归档任务会再并入 SQLite（chain_oi_daily + chain_full_daily）。
     """
     d = date or _today()
     tdir = os.path.join(CHAIN_HISTORY_DIR, ticker)
@@ -244,7 +248,6 @@ def append_chain_history(ticker, contracts, date=None, data_source=None):
     for c in contracts:
         row = {"snapshot_date": d}
         if data_source:
-            # 存档标注来源：yfinance 档与 cboe 档不可混用作同一序列
             row["data_source"] = str(data_source).lower()
         for out_k, src_k, default in CHAIN_FULL_FIELDS:
             v = c.get(src_k)
@@ -252,7 +255,13 @@ def append_chain_history(ticker, contracts, date=None, data_source=None):
                 v = default
             row[out_k] = v
         rows.append(row)
-    pd.DataFrame(rows).to_csv(path, index=False, compression="gzip")
+    df = pd.DataFrame(rows)
+    df.to_csv(path, index=False, compression="gzip")
+    sess = _SESSION_ALIASES.get(str(session).strip()) if session else None
+    if sess:
+        sdir = os.path.join(tdir, "sessions")
+        os.makedirs(sdir, exist_ok=True)
+        df.to_csv(os.path.join(sdir, f"{d}_{sess}.csv.gz"), index=False, compression="gzip")
 
 
 # ---------- 每日紧凑指标（长期积累） ----------
