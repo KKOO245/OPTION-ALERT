@@ -111,3 +111,47 @@ def test_radar_states():
 def test_visual_empty_snapshot_does_not_crash():
     html = render_visual({}, ticker="EMPTY", history=[], radar=None)
     assert "EMPTY" in html and "机会雷达" in html
+
+
+def test_env_section_with_new_context_fields():
+    snap = _snap()
+    snap["context"].update({
+        "spy_return": -0.0088, "qqq_return": -0.0114, "vix_return_1d": 0.085,
+        "vix": 18.25, "vix9d": 16.56, "vix3m": 19.9, "vix6m": 21.82,
+        "vix_term_ratio_3m": 0.917, "vix_term_structure": "CONTANGO",
+        "vix_term_percentile_1y": 68.7, "vix_percentile_1y": 57.1,
+        "vvix": 88.13, "vvix_percentile_1y": 17.5,
+        "skew_index": 149.14, "skew_percentile_1y": 74.2,
+        "us10y": 5.18, "us5y": 5.0, "us3m": 4.29, "dxy": 107.26, "dxy_return_1d": 0.0024,
+        "sector_mapping_status": "PROXY", "sector_etf": "SMH",
+        "sector_relative": "WEAK", "sector_relative_pp": -0.90,
+        "sector_relative_5d": "STRONG", "sector_relative_5d_pp": 2.80,
+        "sector_relative_20d": "WEAK", "sector_relative_20d_pp": -6.35,
+        "ticker_return": -0.0246, "sector_return": -0.0108,
+        "context_as_of": "2026-12-31", "context_source": "data_closes+free_eod_cache(5y)",
+    })
+    hist = {
+        "VIX": [("2026-12-30", 18.0), ("2026-12-31", 18.25)],
+        "VIX3M": [("2026-12-30", 19.5), ("2026-12-31", 19.9)],
+        "VVIX": [("2026-12-30", 88.0), ("2026-12-31", 88.13)],
+        "SKEW": [("2026-12-30", 149.14)],
+    }
+    html = render_visual(snap, ticker="NVDA", history=[snap], radar=None, context_history=hist)
+    for key in ("市场环境背景", "CONTANGO", "近1年分位", "相对 SMH", "-0.90pp", "+2.80pp",
+                "-6.35pp", "不预测涨跌方向", "本标的相对板块"):
+        assert key in html, key
+
+
+def test_env_section_sector_na_states():
+    snap = _snap()
+    snap["context"].update({
+        "vix_percentile_1y": 57.1, "vix_term_structure": "CONTANGO",
+        "sector_mapping_status": "NO_SECTOR_PROXY",
+    })
+    html = render_visual(snap, ticker="SPY", history=[snap], radar=None)
+    assert "N/A（无可靠板块代理）" in html
+    snap["context"]["sector_mapping_status"] = "INSUFFICIENT_DATA"
+    html2 = render_visual(snap, ticker="SPY", history=[snap], radar=None)
+    assert "N/A（数据不足）" in html2
+    html3 = render_visual(_snap(), ticker="SPY", history=[], radar=None)
+    assert "本快照未提供新增字段（N/A）" in html3

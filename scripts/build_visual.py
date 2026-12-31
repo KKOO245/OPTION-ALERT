@@ -12,6 +12,8 @@ Setup 机械检查：engine.radar_status（与简报共用同一分析函数）�
 from __future__ import annotations
 
 import argparse
+import csv
+import gzip
 import json
 import sys
 from datetime import datetime
@@ -99,6 +101,61 @@ def _load_history(
     return found[-limit:] if limit > 0 else []
 
 
+def _load_context_history(
+    data_root: Path, as_of: str, limit: int = 60
+) -> Dict[str, List[tuple]]:
+    """读取 data/context_history 的日线缓存（只取 <= as_of），用于环境指标迷你走势。"""
+    names = ("VIX", "VIX9D", "VIX3M", "VIX6M", "VVIX", "SKEW", "DXY", "TNX", "FVX", "IRX")
+    base = Path(data_root) / "data" / "context_history"
+    out: Dict[str, List[tuple]] = {}
+    for n in names:
+        p = base / f"{n}.csv"
+        if not p.exists():
+            continue
+        rows: List[tuple] = []
+        try:
+            with p.open(encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    d = str(row.get("date") or "")[:10]
+                    if not d or (as_of and d > as_of):
+                        continue
+                    try:
+                        v = float(row.get("close"))
+                    except (TypeError, ValueError):
+                        continue
+                    if v is not None:
+                        rows.append((d, v))
+        except Exception:  # noqa: BLE001
+            continue
+        if rows:
+            out[n] = rows[-limit:] if limit > 0 else rows
+    return out
+
+
+def _load_chain_lineage(data_root: Path, ticker: str, day: str) -> Optional[Dict[str, Any]]:
+    """读取链快照的 captured_at/session 列（旧文件无该列时返回 N/A 标记）。"""
+    p = Path(data_root) / "data" / "chain_history" / ticker.upper() / f"{day}.csv.gz"
+    if not p.exists():
+        return None
+    try:
+        with gzip.open(p, "rt", encoding="utf-8", newline="") as f:
+            reader = csv.DictReader(f)
+            fields = reader.fieldnames or []
+            if "captured_at" not in fields and "session" not in fields:
+                return {"chain_captured_at": None, "chain_session": None}
+            last = None
+            for row in reader:
+                last = row
+            if last:
+                return {
+                    "chain_captured_at": last.get("captured_at"),
+                    "chain_session": last.get("session"),
+                }
+            return {"chain_captured_at": None, "chain_session": None}
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _latest_day(data_root: Path) -> Optional[str]:
     base = Path(data_root) / "analytics" / "daily"
     if not base.exists():
@@ -155,13 +212,18 @@ def main() -> int:
             continue
 
         radar = radar_statuses(data_root, loaded)
+        ctx_hist = _load_context_history(data_root, day)
         out_dir = out_root / day / session
         out_dir.mkdir(parents=True, exist_ok=True)
         for t, snap in loaded:
             hist = _load_history(data_root, t, snap, limit=args.limit_history)
             trail = (hist + [snap]) if hist else [snap]
+            lineage = _load_chain_lineage(data_root, t, day)
             try:
-                doc = render_visual(snap, ticker=t, history=trail, radar=radar.get(t.upper()))
+                doc = render_visual(
+                    snap, ticker=t, history=trail, radar=radar.get(t.upper()),
+                    context_history=ctx_hist, lineage=lineage,
+                )
             except Exception as e:  # noqa: BLE001
                 print(f"[失败] {t} {session}：{e}")
                 continue

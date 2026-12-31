@@ -256,10 +256,6 @@ def structure_svg(snap: Dict[str, Any]) -> str:
 
     W, H = 780, 520
     TOP, BOT = 30, 492
-    lo, hi = 696.0, 768.0
-
-    def y(p: float) -> float:
-        return TOP + (hi - p) / (hi - lo) * (BOT - TOP)
 
     conc = {c.get("strike"): c for c in (loc.get("concentration") or []) if c.get("strike") is not None}
     call_wall = (loc.get("walls_v1") or {}).get("call") or {}
@@ -314,6 +310,19 @@ def structure_svg(snap: Dict[str, Any]) -> str:
         "strong": False,
     })
 
+    # 价格范围按标的动态计算（不再假设 SPY 的 696–768）；远离现价 >15% 的远端墙不进入主图
+    if spot:
+        levels = [lv for lv in levels if abs(lv["p"] / spot - 1) <= 0.15]
+    all_p = [lv["p"] for lv in levels] + [spot, exp_low, exp_high]
+    all_p = [p for p in all_p if p is not None]
+    p_lo, p_hi = min(all_p), max(all_p)
+    span = max(p_hi - p_lo, abs(spot) * 0.02, 1e-6)
+    pad = span * 0.06
+    lo, hi = p_lo - pad, p_hi + pad
+
+    def y(p: float) -> float:
+        return TOP + (hi - p) / (hi - lo) * (BOT - TOP)
+
     max_oi = max([lv["oi"] or 0 for lv in levels] + [1])
     colors = {"call": COLORS["call"], "put": COLORS["put"], "flip": COLORS["flip"], "expmove": COLORS["expmove"]}
 
@@ -336,12 +345,22 @@ def structure_svg(snap: Dict[str, Any]) -> str:
             f'<text x="174" y="{y_hi + 13:.1f}" fill="#8ea1b6" font-size="10.5">'
             f'{esc(str(e1.get("expiration", ""))[5:])} 预期波动区间 ±{expmove_pct:.2f}%</text>'
         )
-    for gp in range(700, 771, 10):
-        gy = y(gp)
-        parts.append(
-            f'<line x1="168" y1="{gy:.1f}" x2="472" y2="{gy:.1f}" stroke="#253447" stroke-width="0.6" stroke-dasharray="1 5"/>'
-            f'<text x="164" y="{gy + 3.5:.1f}" fill="#5c7086" font-size="9.5" text-anchor="end">{gp}</text>'
-        )
+    step = None
+    for cand in (0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200):
+        if (hi - lo) / cand <= 8:
+            step = cand
+            break
+    step = step or 200
+    gp = math.floor(lo / step) * step
+    while gp <= hi + 1e-9:
+        if lo < gp < hi:
+            gy = y(gp)
+            gtxt = f"{gp:.0f}" if step >= 1 else f"{gp:.1f}"
+            parts.append(
+                f'<line x1="168" y1="{gy:.1f}" x2="472" y2="{gy:.1f}" stroke="#253447" stroke-width="0.6" stroke-dasharray="1 5"/>'
+                f'<text x="164" y="{gy + 3.5:.1f}" fill="#5c7086" font-size="9.5" text-anchor="end">{gtxt}</text>'
+            )
+        gp += step
     parts.append(
         f'<text x="0" y="16" fill="#7a8b9d" font-size="10.5" letter-spacing="0.08em">全档聚合 OI（根）</text>'
         f'<text x="492" y="16" fill="#7a8b9d" font-size="10.5" letter-spacing="0.08em">结构位 / 距现价</text>'
@@ -587,7 +606,7 @@ def _vol_panel(snap: Dict[str, Any]) -> str:
     iv_mom1_txt = f"{iv_mom1:+.2f}" if iv_mom1 is not None else "—"
     return (
         f'<section class="card">'
-        f'<div class="sec-head"><div><div class="eyebrow">02 · 波动定价</div>'
+        f'<div class="sec-head"><div><div class="eyebrow">03 · 波动定价</div>'
         f'<h2>{esc(claim)}</h2></div></div>'
         f'<p class="sec-sub">IV/RV &gt; 1 表示隐含波动高于已实现波动；这是定价事实，只作环境标注，不做方向判断。</p>'
         f'<div class="vol-grid"><div class="vol-bars">'
@@ -761,7 +780,7 @@ def _zero_dte_section(snap: Dict[str, Any]) -> str:
     z = snap.get("zero_dte") or {}
     if not z or not z.get("call_oi"):
         return (
-            '<section class="card"><div class="sec-head"><div><div class="eyebrow">06 · 0DTE（今日到期）</div>'
+            '<section class="card"><div class="sec-head"><div><div class="eyebrow">07 · 0DTE（今日到期）</div>'
             '<h2>本快照无 0DTE 区块</h2></div></div>'
             '<div class="note">该会话快照未包含 0DTE 数据（晚报 OCC 终值未发布时常见）；仅作数据缺口标注。</div></section>'
         )
@@ -786,7 +805,7 @@ def _zero_dte_section(snap: Dict[str, Any]) -> str:
     zrows = "".join(rows) or '<div class="muted small">无显著 ΔOI 变动</div>'
     return (
         f'<section class="card">'
-        f'<div class="sec-head"><div><div class="eyebrow">06 · 0DTE（今日到期）</div>'
+        f'<div class="sec-head"><div><div class="eyebrow">07 · 0DTE（今日到期）</div>'
         f'<h2>今日 0DTE：P/C {pc:.2f}，预期波动 <span style="color:var(--amber)">±{z_exp:.2f}%</span>，MaxPain {num(z.get("max_pain"), 0):.0f}</h2></div>'
         f'<span class="badge amber">今日收盘后失效</span></div>'
         f'<div class="kpis">'
@@ -853,7 +872,11 @@ def _radar_inner(radar: Optional[Dict[str, Any]]) -> Tuple[str, str, str, bool]:
     )
 
 
-def _status_section(snap: Dict[str, Any], radar: Optional[Dict[str, Any]]) -> str:
+def _status_section(
+    snap: Dict[str, Any],
+    radar: Optional[Dict[str, Any]],
+    lineage: Optional[Dict[str, Any]] = None,
+) -> str:
     regime = snap.get("regime") or {}
     loc = snap.get("location") or {}
     p3 = snap.get("p3") or {}
@@ -884,9 +907,30 @@ def _status_section(snap: Dict[str, Any], radar: Optional[Dict[str, Any]]) -> st
         f"状态年龄 <b>{esc(regime.get('age', '—'))}</b> 天 ｜ 位置 <b>{esc(loc.get('price_location', '—'))}</b> ｜ "
         f"Flip 来源 <b>{esc(loc.get('flip_source', '—'))}</b>"
     )
+    lineage_parts = []
+    created = str(snap.get("created_at") or "—")
+    lineage_parts.append(f"快照创建 {created.replace('T', ' ')[:16]}")
+    if snap.get("data_doc_ts"):
+        lineage_parts.append(f"源文档 {str(snap.get('data_doc_ts')).replace('T', ' ')[:16]}")
+    if snap.get("data_as_of"):
+        lineage_parts.append(f"数据日 {snap.get('data_as_of')}")
+    if ctx.get("context_as_of"):
+        lineage_parts.append(f"上下文截止 {ctx.get('context_as_of')}")
+    if ctx.get("context_source"):
+        lineage_parts.append(f"上下文来源 {ctx.get('context_source')}")
+    if snap.get("data_stale"):
+        lineage_parts.append(f"data_stale TRUE（{snap.get('data_stale_reason') or '原因未提供'}）")
+    if lineage is not None:
+        cc = lineage.get("chain_captured_at")
+        cs = lineage.get("chain_session")
+        if cc:
+            lineage_parts.append(f"链 captured_at {str(cc)[:16]}" + (f"（session {cs}）" if cs else ""))
+        else:
+            lineage_parts.append("链 captured_at N/A（当前链文件无该列）")
+    lineage_txt = " ｜ ".join(lineage_parts)
     return (
         f'<section class="card">'
-        f'<div class="sec-head"><div><div class="eyebrow">07 · 状态与证据</div>'
+        f'<div class="sec-head"><div><div class="eyebrow">08 · 状态与证据</div>'
         f'<h2>三层状态：环境层 · 结构层 · 事件窗口</h2></div></div>'
         f'<div class="field-rows">'
         f'<div class="frow"><div class="fl">Regime<span>STATE</span></div><p>{regime_line}</p></div>'
@@ -902,6 +946,7 @@ def _status_section(snap: Dict[str, Any], radar: Optional[Dict[str, Any]]) -> st
         f'</div>'
         f'<div class="qgrid">{qgrid}</div>'
         + (f'<div class="note"><b>数据缺口（INSUFFICIENT_DATA）：</b>{esc("、".join(miss))}。缺失字段不参与判断。</div>' if miss else "")
+        + f'<div class="note"><b>数据血缘：</b>{esc(lineage_txt)}。</div>'
         + f'</section>'
     )
 
@@ -951,10 +996,229 @@ def _risk_section(snap: Dict[str, Any], radar: Optional[Dict[str, Any]]) -> str:
     heading = "有 Setup 触发，但未达验证资格，不可作为信号" if trig_any else "全部为状态标注或候选观察，无可执行信号"
     return (
         f'<section class="card">'
-        f'<div class="sec-head"><div><div class="eyebrow">08 · 风险 / 机会</div><h2>{esc(heading)}</h2></div></div>'
+        f'<div class="sec-head"><div><div class="eyebrow">09 · 风险 / 机会</div><h2>{esc(heading)}</h2></div></div>'
         f'<div class="risk-grid"><div class="rlist">{"".join(risk_items)}</div>'
         f'<div class="{cls}"><div class="rl">OPPORTUNITY RADAR</div><div class="rv">{esc(title)}</div><div class="rs">{sub}</div></div>'
         f'</div></section>'
+    )
+
+
+# ---------------------------------------------------------------- environment context
+
+def _pct_card(title: str, value_txt: str, pct_val: Optional[float], asof: str,
+              spark_vals: Optional[List[float]] = None, color: str = "#5b9dff") -> str:
+    if pct_val is None:
+        bar = '<div class="pbar"><i style="width:0%"></i></div>'
+        pct_txt = "近1年分位 N/A"
+    else:
+        p = max(0.0, min(100.0, pct_val))
+        bar = f'<div class="pbar"><i style="width:{p:.1f}%;background:{color}"></i></div>'
+        pct_txt = f"近1年分位 {p:.0f}%"
+    spark = sparkline_svg(spark_vals or [], color, w=110, h=30)
+    return (
+        f'<div class="pcard">'
+        f'<div class="pt">{esc(title)}</div>'
+        f'<div class="pv">{esc(value_txt)}</div>'
+        f'{bar}<div class="pm"><span>{pct_txt}</span><span>{esc(asof or "—")}</span></div>'
+        f'{spark}</div>'
+    )
+
+
+def _term_curve_svg(points: List[Tuple[str, float]]) -> str:
+    if len(points) < 2:
+        return '<div class="ena">N/A</div>'
+    W, H = 320, 116
+    x0, x1, top, bot = 28, 292, 16, 78
+    vals = [v for _, v in points]
+    lo, hi = min(vals) - 0.5, max(vals) + 0.5
+    if hi - lo < 1:
+        hi = lo + 1
+    xs = [x0 + (x1 - x0) * i / (len(points) - 1) for i in range(len(points))]
+
+    def y(v: float) -> float:
+        return top + (hi - v) / (hi - lo) * (bot - top)
+
+    pts = " ".join(f"{x:.1f},{y(v):.1f}" for x, (_, v) in zip(xs, points))
+    parts = [
+        f'<line x1="{x0}" y1="{bot + 6}" x2="{x1}" y2="{bot + 6}" stroke="#1e2833"/>',
+        f'<polyline points="{pts}" fill="none" stroke="#5b9dff" stroke-width="2.2" stroke-linejoin="round"/>',
+    ]
+    for x, (label, v) in zip(xs, points):
+        parts.append(
+            f'<circle cx="{x:.1f}" cy="{y(v):.1f}" r="3.6" fill="#5b9dff" stroke="#0d1218" stroke-width="1.5"/>'
+            f'<text x="{x:.1f}" y="{y(v) - 8:.1f}" fill="#cfe0f2" font-size="10.5" font-weight="700" text-anchor="middle">{v:.2f}</text>'
+            f'<text x="{x:.1f}" y="{bot + 24}" fill="#9cafc2" font-size="10" text-anchor="middle">{esc(label)}</text>'
+        )
+    return f'<svg class="env-chart" viewBox="0 0 {W} {H}">' + "".join(parts) + "</svg>"
+
+
+def _hist_vals(history: Optional[Dict[str, List[Tuple[str, float]]]], name: str) -> List[float]:
+    rows = (history or {}).get(name) or []
+    return [float(v) for _, v in rows if v is not None]
+
+
+def _hist_last_date(history: Optional[Dict[str, List[Tuple[str, float]]]], name: str) -> str:
+    rows = (history or {}).get(name) or []
+    return str(rows[-1][0]) if rows else ""
+
+
+def _ratio_series(history: Optional[Dict[str, List[Tuple[str, float]]]]) -> List[float]:
+    a = dict((history or {}).get("VIX") or [])
+    b = dict((history or {}).get("VIX3M") or [])
+    out = []
+    for d in sorted(set(a) & set(b)):
+        if b[d]:
+            out.append(float(a[d]) / float(b[d]))
+    return out
+
+
+def _sector_html(snap: Dict[str, Any]) -> str:
+    ctx = snap.get("context") or {}
+    status = ctx.get("sector_mapping_status")
+    etf = ctx.get("sector_etf")
+    if status == "NO_SECTOR_PROXY":
+        return '<span class="na">N/A（无可靠板块代理）</span>'
+    if status == "INSUFFICIENT_DATA":
+        return '<span class="na">N/A（数据不足）</span>'
+    if status != "PROXY" or not etf:
+        return '<span class="na">N/A（本快照未提供）</span>'
+
+    def w(tag: str, pp_key: str, lbl_key: str) -> str:
+        pp = num(ctx.get(pp_key))
+        lbl = ctx.get(lbl_key)
+        if pp is None:
+            return f'<span class="swin"><i>{esc(tag)}</i><b>—</b></span>'
+        lt = f'<em>{esc(lbl)}</em>' if lbl else ""
+        return f'<span class="swin"><i>{esc(tag)}</i><b>{pp:+.2f}pp</b>{lt}</span>'
+
+    tr = num(ctx.get("ticker_return"))
+    sr = num(ctx.get("sector_return"))
+    ret_txt = ""
+    if tr is not None or sr is not None:
+        ret_txt = (
+            f'<span class="sret">标的 {tr * 100:+.2f}%｜{esc(etf)} {sr * 100:+.2f}%</span>'
+            if (tr is not None and sr is not None) else ""
+        )
+    return (
+        f'<span class="sector-ok">相对 {esc(etf)}</span>'
+        + w("1D", "sector_relative_pp", "sector_relative")
+        + w("5D", "sector_relative_5d_pp", "sector_relative_5d")
+        + w("20D", "sector_relative_20d_pp", "sector_relative_20d")
+        + ret_txt
+    )
+
+
+def _env_section(snap: Dict[str, Any], context_history: Optional[Dict[str, List[Tuple[str, float]]]] = None) -> str:
+    ctx = snap.get("context") or {}
+    spy = num(ctx.get("spy_return"))
+    qqq = num(ctx.get("qqq_return"))
+    vix = num(ctx.get("vix"))
+    vix9d = num(ctx.get("vix9d"))
+    vix3m = num(ctx.get("vix3m"))
+    vix6m = num(ctx.get("vix6m"))
+    ratio = num(ctx.get("vix_term_ratio_3m"))
+    term = ctx.get("vix_term_structure")
+    term_pct = num(ctx.get("vix_term_percentile_1y"))
+    vix_pct = num(ctx.get("vix_percentile_1y"))
+    vvix = num(ctx.get("vvix"))
+    vvix_pct = num(ctx.get("vvix_percentile_1y"))
+    skew = num(ctx.get("skew_index"))
+    skew_pct = num(ctx.get("skew_percentile_1y"))
+    us10 = num(ctx.get("us10y"))
+    us5 = num(ctx.get("us5y"))
+    us3m = num(ctx.get("us3m"))
+    dxy = num(ctx.get("dxy"))
+    dxy_ret = num(ctx.get("dxy_return_1d"))
+    asof = str(ctx.get("context_as_of") or "—")
+    source = str(ctx.get("context_source") or "—")
+    new_present = any(
+        v is not None for v in (spy, qqq, vix9d, vix3m, vix6m, ratio, term_pct,
+                                vix_pct, vvix, vvix_pct, skew, skew_pct, us10, us5, us3m, dxy)
+    )
+    sector_line = _sector_html(snap)
+    sector_block = (
+        '<div class="sector-strip"><span class="sector-v">'
+        f'{sector_line}</span></div>'
+    )
+    disclaimer = (
+        '<div class="note"><b>描述性声明：</b>以上仅描述波动/风险状态，不预测涨跌方向，不进入 Direction Edge。'
+        '相对板块为简单收益差（非 beta 调整），1D 相对强弱对未来 3 日相对收益几乎没有预测力，只能作为背景。</div>'
+    )
+    if not new_present:
+        return (
+            '<section class="card">'
+            '<div class="sec-head"><div><div class="eyebrow">01 · 市场环境背景</div>'
+            '<h2>环境背景：本快照未提供新增字段（N/A）</h2></div></div>'
+            f'<p class="sec-sub">上下文截止 {esc(asof)} · 来源 {esc(source)}。该快照生成时新字段尚未并入，缺失不猜数、不回填。</p>'
+            + sector_block + disclaimer + '</section>'
+        )
+
+    ret_txt = []
+    if spy is not None:
+        ret_txt.append(f"SPY {spy * 100:+.2f}%")
+    if qqq is not None:
+        ret_txt.append(f"QQQ {qqq * 100:+.2f}%")
+    vix_ret = num(ctx.get("vix_return_1d"))
+    vix_txt = f"{vix:.2f}" if vix is not None else "—"
+    vix_sub = f"（1D {vix_ret * 100:+.2f}%）" if vix_ret is not None else ""
+    term_label = {"CONTANGO": "正向 CONTANGO", "BACKWARDATION": "倒挂 BACKWARDATION", "FLAT": "平坦 FLAT"}.get(str(term), "N/A")
+
+    pts: List[Tuple[str, float]] = []
+    if vix9d is not None:
+        pts.append(("VIX9D", vix9d))
+    if vix is not None:
+        pts.append(("VIX", vix))
+    if vix3m is not None:
+        pts.append(("VIX3M", vix3m))
+    if vix6m is not None:
+        pts.append(("VIX6M", vix6m))
+    curve_html = _term_curve_svg(pts) if len(pts) >= 2 else '<div class="ena">N/A</div>'
+
+    # 百分位卡片
+    vix_asof = _hist_last_date(context_history, "VIX") or asof
+    ratio_last = _hist_last_date(context_history, "VIX3M") or asof
+    vvix_asof = _hist_last_date(context_history, "VVIX") or asof
+    skew_asof = _hist_last_date(context_history, "SKEW") or asof
+    cards = (
+        _pct_card("VIX", f"{vix:.2f}{vix_sub}", vix_pct, vix_asof, _hist_vals(context_history, "VIX"))
+        + _pct_card("VIX/VIX3M", f"{ratio:.3f}" if ratio is not None else "—", term_pct, ratio_last,
+                    _ratio_series(context_history) or None)
+        + _pct_card("VVIX", f"{vvix:.1f}" if vvix is not None else "—", vvix_pct, vvix_asof,
+                    _hist_vals(context_history, "VVIX"))
+        + _pct_card("SKEW", f"{skew:.1f}" if skew is not None else "—", skew_pct, skew_asof,
+                    _hist_vals(context_history, "SKEW"), color="#f2c14e")
+    )
+    rates = []
+    if us10 is not None:
+        rates.append(f"10Y {us10:.2f}%")
+    if us5 is not None:
+        rates.append(f"5Y {us5:.2f}%")
+    if us3m is not None:
+        rates.append(f"3M {us3m:.2f}%")
+    if dxy is not None:
+        dt = f"DXY {dxy:.2f}"
+        if dxy_ret is not None:
+            dt += f"（1D {dxy_ret * 100:+.2f}%）"
+        rates.append(dt)
+    rates_txt = " ｜ ".join(rates) if rates else "N/A"
+    claim = f"环境背景（描述性，不判方向）：{(' / '.join(ret_txt)) or 'N/A'} ｜ VIX期限 {term_label}"
+    if ratio is not None:
+        claim += f"（VIX/VIX3M {ratio:.3f}"
+        if term_pct is not None:
+            claim += f"，近1年分位 {term_pct:.0f}%"
+        claim += "）"
+    claim += f" ｜ VVIX {vvix:.1f} ｜ SKEW {skew:.1f}" if (vvix is not None and skew is not None) else ""
+    return (
+        '<section class="card">'
+        '<div class="sec-head"><div><div class="eyebrow">01 · 市场环境背景</div>'
+        f'<h2>{esc(claim)}</h2></div></div>'
+        f'<p class="sec-sub">全局字段（所有标的共用）· 上下文截止 {esc(asof)} · 来源 {esc(source)}。'
+        '只描述波动/风险状态，不预测涨跌方向，不进入 Direction Edge。</p>'
+        f'<div class="pct-grid">{cards}</div>'
+        f'<div class="env-two"><div class="env-box"><div class="env-h">VIX 期限曲线（VIX9D / VIX / VIX3M / VIX6M）</div>{curve_html}</div>'
+        f'<div class="env-box"><div class="env-h">利率 / 美元</div><div class="rates">{esc(rates_txt)}</div>'
+        f'<div class="env-h" style="margin-top:10px">本标的相对板块（描述性，不判方向）</div>{sector_block}</div></div>'
+        + disclaimer + '</section>'
     )
 
 
@@ -1137,6 +1401,31 @@ details p{font-size:11.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
 .qchip span{font-size:10.5px;color:var(--muted)}
 .qchip b{font-size:14px}
 .qA{color:var(--green)} .qC{color:var(--amber)}
+.pct-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pcard{border:1px solid var(--line2);border-radius:10px;padding:9px 10px;background:var(--panel2);min-width:0}
+.pt{font-size:10px;color:var(--dim);letter-spacing:.03em}
+.pv{font-size:18px;font-weight:750;margin-top:1px;white-space:nowrap}
+.pv .sub{font-size:10px;font-weight:500;color:var(--muted)}
+.pbar{height:6px;border-radius:3px;background:#18222d;overflow:hidden;margin-top:6px}
+.pbar i{display:block;height:100%;border-radius:3px}
+.pm{display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--muted);margin-top:4px}
+.pcard .spark{height:28px;margin-top:3px}
+.env-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.env-box{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;background:var(--panel2);min-width:0}
+.env-h{font-size:10px;letter-spacing:.05em;color:var(--dim);margin-bottom:2px}
+.env-chart{display:block;width:100%;height:auto}
+.ena{font-size:12px;color:var(--dim);padding:14px 0}
+.rates{font-size:12.5px;color:var(--text);line-height:1.7}
+.sector-strip{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.sector-l{font-size:10px;color:var(--dim)}
+.sector-v{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.sector-ok{color:var(--text);font-weight:650}
+.swin{display:inline-flex;align-items:baseline;gap:4px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:rgba(255,255,255,.02)}
+.swin i{font-style:normal;font-size:10px;color:var(--dim)}
+.swin b{font-size:12px;font-weight:700;color:var(--text)}
+.swin em{font-style:normal;font-size:9.5px;color:var(--muted)}
+.sret{font-size:10.5px;color:var(--muted)}
+.na{color:var(--muted);font-size:12px}
 .risk-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
 .rlist{display:flex;flex-direction:column;gap:8px}
 .ritem{border:1px solid var(--line2);border-radius:10px;padding:9px 11px;display:flex;gap:9px;align-items:flex-start}
@@ -1165,6 +1454,8 @@ footer .strong{color:var(--muted)}
   .fgrid,.paths,.risk-grid,.vol-grid{grid-template-columns:1fr}
   .cmp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .qgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .env-two{grid-template-columns:1fr}
   .exp-row{grid-template-columns:74px 1fr;row-gap:7px}
   .exp-bars{grid-column:1/-1}
   .fgrid .fcard{padding:13px}
@@ -1182,6 +1473,8 @@ def render_visual(
     ticker: str = "SPY",
     history: Optional[List[Dict[str, Any]]] = None,
     radar: Optional[Dict[str, Any]] = None,
+    context_history: Optional[Dict[str, List[Tuple[str, float]]]] = None,
+    lineage: Optional[Dict[str, Any]] = None,
 ) -> str:
     spot = num(snap.get("spot")) or 0.0
     spot_ref = spot or 1.0
@@ -1205,6 +1498,21 @@ def render_visual(
     gex_m = num((p3.get("gex") or {}).get("net_gex"), 0) / 1e6
     conc = loc.get("concentration") or []
     c750 = next((c for c in conc if num(c.get("strike")) == 750), None)
+    cw_strike_raw = num(cw.get("strike"), num(loc.get("call_wall"), 0)) or 0
+    cw_far = bool(spot and cw_strike_raw and abs(cw_strike_raw / spot - 1) > 0.15)
+    cw_disp_strike = cw_strike_raw
+    cw_disp_cls = cw.get("classification", "—")
+    cw_disp_name = "Call Wall"
+    if cw_far:
+        above = [
+            c for c in conc
+            if c.get("type") == "call" and 0 < (num(c.get("strike"), 0) or 0) / spot - 1 <= 0.15
+        ]
+        if above:
+            nearest = min(above, key=lambda c: num(c.get("strike"), 0) or 0)
+            cw_disp_strike = num(nearest.get("strike"), 0) or cw_disp_strike
+            cw_disp_cls = "观察"
+            cw_disp_name = "Call 集中（全档聚合）"
     fl_em = (flip_dist / expmove_pct) if expmove_pct else None
     fl_em_txt = f"{abs(fl_em):.1f}×EM" if fl_em is not None else ""
     session_zh = "晨简报" if str(snap.get("session")) == "morning" else "晚报"
@@ -1265,8 +1573,11 @@ def render_visual(
     gamma = str(regime.get("gamma", "—"))
     verdict = (
         f'现价 {spot:.2f} 在 Primary Flip <b>{flip:.2f}</b> {"上方" if flip_dist > 0 else "下方"}；'
-        f'上方焦点 <b>{num(cw.get("strike"), num(loc.get("call_wall"), 0)):.0f} Call Wall</b>'
-        f'（{esc(cw.get("classification", "—"))}）；Gamma {esc(gamma)}，仅标注结构。'
+        f'上方焦点 <b>{cw_disp_strike:.0f} {esc(cw_disp_name)}</b>'
+        f'（{esc(cw_disp_cls)}）' + (
+            f'；远端 Call Wall {cw_strike_raw:.0f}（{esc(cw.get("classification", "—"))}，超出主图区间）'
+            if cw_far else ""
+        ) + f'；Gamma {esc(gamma)}，仅标注结构。'
     )
 
     html_doc = f"""<!DOCTYPE html>
@@ -1301,9 +1612,11 @@ def render_visual(
 
   {compare_html}
 
+  {_env_section(snap, context_history)}
+
   <section class="card">
-    <div class="sec-head"><div><div class="eyebrow">01 · 价格结构</div>
-    <h2>上方 <span style="color:var(--call)">{num(cw.get("strike"), num(loc.get("call_wall"), 0)):.0f}</span> 是 {esc(cw.get("classification", "—"))} Call Wall，下方 <span style="color:var(--amber)">{flip:.2f}</span> 是决策位</h2></div></div>
+    <div class="sec-head"><div><div class="eyebrow">02 · 价格结构</div>
+    <h2>上方 <span style="color:var(--call)">{cw_disp_strike:.0f}</span> 是 {esc(cw_disp_cls)} {esc(cw_disp_name)}，下方 <span style="color:var(--amber)">{flip:.2f}</span> 是决策位</h2></div></div>
     <p class="sec-sub">按价格等比例绘制；左侧柱为全档聚合 OI 存量（根）；距离同时给出 ExpMove 倍数（1×EM = {expmove_pct:.2f}%）。阴影为最近到期档预期波动区间。</p>
     <div class="chart-scroll">{structure_svg(snap)}</div>
     <div class="swipe">← 左右滑动查看完整结构图 →</div>
@@ -1315,13 +1628,13 @@ def render_visual(
       <span><span class="sw" style="background:rgba(91,157,255,.25)"></span>ExpMove 区间</span>
     </div>
     {_quality_tiles(snap)}
-    <div class="note"><b>口径：</b>Put Wall 当前为“未达标”（location.put_wall = null）；图中 Put 远端参考来自 walls_v1，不构成当前 Put Wall。MaxPain {num(ctx.get("max_pain"), 0):.0f}（仅结算参考）。集中行 = 全部到期档聚合，未按到期细分。</div>
+    <div class="note"><b>口径：</b>Put Wall 当前为“未达标”（location.put_wall = null）；图中 Put 远端参考来自 walls_v1，不构成当前 Put Wall。MaxPain {num(ctx.get("max_pain"), 0):.0f}（仅结算参考）。集中行 = 全部到期档聚合，未按到期细分。{f"远端 Call Wall {cw_strike_raw:.0f}（{cw.get('classification','—')}）距现价超过 15%，不进入主图区间。" if cw_far else ""}</div>
   </section>
 
   {_vol_panel(snap)}
 
   <section class="card">
-    <div class="sec-head"><div><div class="eyebrow">03 · 条件路径</div>
+    <div class="sec-head"><div><div class="eyebrow">04 · 条件路径</div>
     <h2>只记两条确认线：站上 {num(cw.get("strike"), num(loc.get("call_wall"), 0)):.0f} 或跌破 {flip:.2f}</h2></div></div>
     <div class="paths">
       <div class="path"><div class="dir">IF 站上</div><div class="val up">{num(cw.get("strike"), num(loc.get("call_wall"), 0)):.2f}</div>
@@ -1333,7 +1646,7 @@ def render_visual(
   </section>
 
   <section class="card">
-    <div class="sec-head"><div><div class="eyebrow">04 · 到期时钟</div>
+    <div class="sec-head"><div><div class="eyebrow">05 · 到期时钟</div>
     <h2>{esc(claim_clock)}</h2></div></div>
     <p class="sec-sub">ΔOI = 跨快照 OI 净变化（千张）；增/减无法拆分开仓与平仓构成，不做方向推导。</p>
     {"".join(exp_rows) if exp_rows else '<div class="muted small">无到期档数据</div>'}
@@ -1343,7 +1656,7 @@ def render_visual(
   </section>
 
   <section class="card">
-    <div class="sec-head"><div><div class="eyebrow">05 · 分档结构</div>
+    <div class="sec-head"><div><div class="eyebrow">06 · 分档结构</div>
     <h2>四档 OI / 墙位 / ΔOI 变动（已滤低价低量）</h2></div></div>
     <p class="sec-sub">每张卡片：C/P OI 存量对比 → 关键价位 → ΔOI 最大变动（按名义金额排序，过滤权利金&lt;$0.05 或极低量）。</p>
     {_forward_cards(snap)}
@@ -1351,7 +1664,7 @@ def render_visual(
 
   {_zero_dte_section(snap)}
 
-  {_status_section(snap, radar)}
+  {_status_section(snap, radar, lineage)}
 
   {_risk_section(snap, radar)}
 
