@@ -103,12 +103,20 @@ if ($hasStaged) {
     Write-Host "  无新的待提交改动（继续检查是否有未推送的本地提交）"
 }
 
-Write-Host "[4/4] 拉取远端（rebase）并推送..."
+Write-Host "[4/4] 拉取远端（rebase + autostash）并推送..."
+# 工作区可能有未暂存的归档产物（如 thesis\chain_prune_report.*）：用 --autostash 暂存后再 rebase，
+# 否则 git pull --rebase 会因 "You have unstaged changes" 直接失败。
 $pushed = $false
 for ($i = 1; $i -le 3; $i++) {
-    git pull --rebase origin main
+    git pull --rebase --autostash origin main
     if ($LASTEXITCODE -ne 0) {
-        git rebase --abort 2>$null
+        $gitDir = (git rev-parse --git-dir 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $gitDir) {
+            $gitDir = "$gitDir".Trim()
+            if ((Test-Path (Join-Path $gitDir "rebase-merge")) -or (Test-Path (Join-Path $gitDir "rebase-apply"))) {
+                git rebase --abort
+            }
+        }
         throw "远端与本地的提交冲突，rebase 已中止，需要人工处理"
     }
     $pending = git rev-list --count "origin/main..HEAD"
