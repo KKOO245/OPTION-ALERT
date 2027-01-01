@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 import json
 import math
+from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 # 语义色：Call=蓝，Put=橙；红/绿只给风险与状态；灰只给无数据/未达标
@@ -196,7 +197,7 @@ def _compare_section(snap: Dict[str, Any], trail: List[Dict[str, Any]]) -> str:
             "color": COLORS["flip"],
         },
         {
-            "key": "gex", "label": "GEX（存量）", "short": "GEX", "kind": "m",
+            "key": "gex", "label": "GEX（$/1点）", "short": "GEX", "kind": "m",
             "cur": num(((cur.get("p3") or {}).get("gex") or {}).get("net_gex")),
             "vals": [v / 1e6 for v in _series(trail, lambda s: ((s.get("p3") or {}).get("gex") or {}).get("net_gex"))],
             "fmt": lambda v: f"{v / 1e6:+.0f}M" if v is not None else "—",
@@ -502,6 +503,710 @@ def structure_svg(snap: Dict[str, Any], chain_stats: Optional[Dict[str, Any]] = 
     return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="价格结构图">' + "".join(parts) + "</svg>"
 
 
+# ---------------------------------------------------------------- state card / GEX map
+
+def _validated_setup(radar: Optional[Dict[str, Any]]) -> bool:
+    if not radar or radar.get("error"):
+        return False
+    for item in radar.get("triggered") or []:
+        card = item.get("card") or {}
+        ci = card.get("ci") or [None, None]
+        base = num(card.get("matched_base_rate"))
+        try:
+            if base is not None and ci and ci[0] is not None and float(ci[0]) > float(base):
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
+def _asof_date(snap: Dict[str, Any]) -> Optional[date]:
+    s = str(snap.get("created_at") or "")[:10]
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+def _bs_gamma(S: float, K: float, T: float, sigma: float, r: float = 0.05) -> Optional[float]:
+    if S <= 0 or K <= 0 or T <= 0 or sigma <= 0:
+        return None
+    try:
+        d1 = (math.log(S / K) + (r + sigma * sigma / 2.0) * T) / (sigma * math.sqrt(T))
+        return math.exp(-0.5 * d1 * d1) / (S * sigma * math.sqrt(2.0 * math.pi * T))
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def _chain_gex_rows(chain_stats: Optional[Dict[str, Any]], snap: Dict[str, Any]) -> List[Dict[str, Any]]:
+    if not chain_stats:
+        return []
+    contracts = chain_stats.get("contracts") or {}
+    raw_gex = chain_stats.get("gex_contracts")
+    items = raw_gex if raw_gex else list(contracts.values())
+    spot = num(snap.get("spot"))
+    if not spot or spot <= 0:
+        return []
+    asof = _asof_date(snap)
+    rows: List[Dict[str, Any]] = []
+    for c in items:
+        try:
+            strike = float(c.get("strike") or 0)
+            oi = float(c.get("oi") or 0)
+            iv = float(c.get("iv") or 0)
+        except (TypeError, ValueError):
+            continue
+        right = str(c.get("right") or "").lower()
+        exp = str(c.get("exp") or "")[:10]
+        if right not in ("call", "put") or strike <= 0 or oi <= 0 or iv <= 0 or not exp:
+            continue
+        dte = c.get("dte")
+        if dte is not None:
+            try:
+                dte = int(float(dte))
+            except (TypeError, ValueError):
+                dte = None
+        if dte is None and asof is not None:
+            try:
+                dte = (date.fromisoformat(exp) - asof).days
+            except ValueError:
+                dte = None
+        if dte is None:
+            continue
+        rows.append({
+            "exp": exp, "right": right, "strike": strike, "oi": oi, "iv": iv,
+            "dte": dte, "t": max(1, dte) / 365.0,
+        })
+    return rows
+
+
+def _gex_at_spot(rows: List[Dict[str, Any]], spot: float) -> float:
+    total = 0.0
+    for r in rows:
+        g = _bs_gamma(spot, r["strike"], r["t"], r["iv"])
+        if g is None:
+            continue
+        sign = 1.0 if r["right"] == "call" else -1.0
+        total += sign * g * r["oi"] * 100.0 * spot
+    return total
+
+
+def _gex_breakdown(chain_stats: Optional[Dict[str, Any]], snap: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    rows = _chain_gex_rows(chain_stats, snap)
+    spot = num(snap.get("spot"))
+    if not rows or not spot:
+        return None
+    for r in rows:
+        g = _bs_gamma(spot, r["strike"], r["t"], r["iv"])
+        if g is None:
+            r["gex"] = 0.0
+            continue
+        sign = 1.0 if r["right"] == "call" else -1.0
+        r["gex"] = sign * g * r["oi"] * 100.0 * spot
+    total = sum(r["gex"] for r in rows)
+    by_exp: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        e = by_exp.setdefault(r["exp"], {"exp": r["exp"], "dte": r["dte"], "gex": 0.0, "strikes": {}})
+        e["gex"] += r["gex"]
+        e["dte"] = min(e["dte"], r["dte"])
+        key = (r["strike"], r["right"])
+        e["strikes"][key] = e["strikes"].get(key, 0.0) + r["gex"]
+    gross_exp = sum(abs(e["gex"]) for e in by_exp.values()) or 1.0
+    for e in by_exp.values():
+        e["share_net"] = (e["gex"] / total * 100.0) if total else 0.0
+        e["share_gross"] = abs(e["gex"]) / gross_exp * 100.0
+        top = sorted(e["strikes"].items(), key=lambda kv: abs(kv[1]), reverse=True)[:3]
+        e["top"] = [(k[0], k[1], v) for (k, v) in top]
+    exps = sorted(by_exp.values(), key=lambda x: x["exp"])
+    zero_exp = str((snap.get("zero_dte") or {}).get("expiration") or "")[:10]
+    zero = by_exp.get(zero_exp)
+    lead = max(exps, key=lambda x: abs(x["gex"])) if exps else None
+    return {"rows": rows, "total": total, "gross": gross_exp, "by_exp": exps, "zero": zero, "lead": lead}
+
+
+def _gex_spot_attr(rows: List[Dict[str, Any]], snap: Dict[str, Any],
+                   prev_snap: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not rows or not prev_snap:
+        return None
+    cur_spot = num(snap.get("spot"))
+    prev_spot = num(prev_snap.get("spot"))
+    cur_gex = num(((snap.get("p3") or {}).get("gex") or {}).get("net_gex"))
+    prev_gex = num(((prev_snap.get("p3") or {}).get("gex") or {}).get("net_gex"))
+    if any(v is None for v in (cur_spot, prev_spot, cur_gex, prev_gex)):
+        return None
+    cur_at_prev = _gex_at_spot(rows, float(prev_spot))
+    return {
+        "prev_spot": float(prev_spot), "cur_spot": float(cur_spot),
+        "prev_gex": float(prev_gex), "cur_gex": float(cur_gex),
+        "cur_at_prev": cur_at_prev,
+        "spot_effect": float(cur_gex) - cur_at_prev,
+        "actual": float(cur_gex) - float(prev_gex),
+        "oi_effect": cur_at_prev - float(prev_gex),
+        "prev_created": str(prev_snap.get("created_at") or "")[:16],
+    }
+
+
+def _structure_levels(snap: Dict[str, Any]) -> List[Dict[str, Any]]:
+    spot = num(snap.get("spot"))
+    if not spot:
+        return []
+    loc = snap.get("location") or {}
+    exps = ((snap.get("forward") or {}).get("expirations") or [])
+    levels: List[Dict[str, Any]] = []
+
+    def add(price: Any, label: str, kind: str, layer: str, exp: Optional[str] = None,
+            cls: Optional[str] = None, oi: Any = None, extra: str = "") -> None:
+        try:
+            p = float(price)
+        except (TypeError, ValueError):
+            return
+        if p <= 0:
+            return
+        levels.append({"price": p, "label": label, "kind": kind, "layer": layer,
+                       "exp": exp, "cls": cls, "oi": oi, "extra": extra})
+
+    flip = num(loc.get("flip_primary"))
+    if flip:
+        add(flip, "Primary Flip", "flip", "决策位")
+    walls = loc.get("walls_v1") or {}
+    cw = walls.get("call") or {}
+    pw = walls.get("put") or {}
+    if cw.get("strike"):
+        add(cw.get("strike"), "全档 Call Wall（聚合）", "call_wall", "全档聚合", "全部到期", cw.get("classification"), cw.get("oi"))
+    if pw.get("strike"):
+        add(pw.get("strike"), "全档 Put Wall（聚合）", "put_wall", "全档聚合", "全部到期", pw.get("classification"), pw.get("oi"))
+    for i, e in enumerate(exps[:4]):
+        exp = str(e.get("expiration") or "")[:10]
+        layer = "最近到期" if i == 0 else "单到期"
+        c = e.get("call_wall") or {}
+        p = e.get("put_wall") or {}
+        if c.get("strike"):
+            fb = c.get("fallback_from_remote") or {}
+            extra = f"远端回退 {num(fb.get('strike'), 0):.0f}" if fb else ""
+            add(c.get("strike"), f"{exp[5:]} Call Wall", "call_wall", layer, exp, c.get("class"), c.get("oi"), extra)
+        if p.get("strike"):
+            fb = p.get("fallback_from_remote") or {}
+            extra = f"远端回退 {num(fb.get('strike'), 0):.0f}" if fb else ""
+            add(p.get("strike"), f"{exp[5:]} Put Wall", "put_wall", layer, exp, p.get("class"), p.get("oi"), extra)
+    z = snap.get("zero_dte") or {}
+    zk = num(z.get("atm_strike"))
+    if zk:
+        add(zk, "0DTE ATM 行权价", "atm", "0DTE 钉住参考", str(z.get("expiration") or "")[:10])
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for l in levels:
+        key = (round(l["price"], 4), l["kind"], l["label"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(l)
+    out.sort(key=lambda x: x["price"])
+    return out
+
+
+def _nearest_struct(snap: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
+    spot = num(snap.get("spot"))
+    levels = _structure_levels(snap)
+    if not spot:
+        return [], [], []
+    above = sorted([l for l in levels if l["kind"] != "atm" and l["price"] > spot], key=lambda x: x["price"])
+    below = sorted([l for l in levels if l["kind"] != "atm" and l["price"] < spot], key=lambda x: x["price"], reverse=True)
+    atm = [l for l in levels if l["kind"] == "atm"]
+    return above, below, atm
+
+
+def _short_level(l: Dict[str, Any], spot: float) -> str:
+    price = l["price"]
+    dist = (price / spot - 1.0) * 100.0 if spot else 0.0
+    if l["kind"] == "flip":
+        name = "Flip"
+    elif l["kind"] == "call_wall":
+        name = "Call 墙"
+    elif l["kind"] == "put_wall":
+        name = "Put 墙"
+    else:
+        name = "0DTE ATM"
+    exp = str(l.get("exp") or "")
+    if exp and exp != "全部到期" and l["kind"] not in ("flip", "atm"):
+        name = f"{exp[5:]} {name}"
+    bits = [f"{dist:+.2f}%"]
+    if l.get("cls"):
+        bits.append(str(l["cls"]))
+    return f"{price:.2f} {name}（{'，'.join(bits)}）"
+
+
+def _vol_metrics(snap: Dict[str, Any]) -> Dict[str, Any]:
+    z = snap.get("zero_dte") or {}
+    exps = ((snap.get("forward") or {}).get("expirations") or [])
+    e0 = exps[0] if exps else {}
+    last = exps[-1] if exps else {}
+    ir = (snap.get("p3") or {}).get("iv_rv") or {}
+    mom = snap.get("momentum") or {}
+    ctx = snap.get("context") or {}
+    iv0 = num(z.get("atm_iv"))
+    if iv0 is None:
+        iv0 = num(mom.get("atm_iv"))
+    em0 = num(z.get("expected_move_pct"))
+    if em0 is None:
+        em0 = num(mom.get("expected_move_pct"))
+    iv1 = num(e0.get("atm_iv"))
+    em1 = num(e0.get("expmove_pct"))
+    dte1 = num(e0.get("dte"))
+    ivl = num(last.get("atm_iv"))
+    rv5 = num(ir.get("rv_5d"))
+    rv20 = num(ir.get("rv_20d"))
+    sigma0 = (em0 / 0.8) if em0 else ((iv0 * 100.0 * math.sqrt(1.0 / 365.0)) if iv0 else None)
+    rv5d = (rv5 * 100.0 / math.sqrt(252.0)) if rv5 else None
+    sigma1 = (em1 / 0.8) if em1 else ((iv1 * 100.0 * math.sqrt(dte1 / 365.0)) if (iv1 and dte1) else None)
+    rv20same = (rv20 * 100.0 * math.sqrt(dte1 / 365.0)) if (rv20 and dte1) else None
+    ratio0 = (sigma0 / rv5d) if (sigma0 and rv5d) else None
+    ratio1 = (sigma1 / rv20same) if (sigma1 and rv20same) else None
+    shape = "unknown"
+    if iv0 and iv1 and ivl:
+        if iv0 > iv1 * 1.10 and ivl > iv1 * 1.05:
+            shape = "front_event_then_rise"
+        elif iv0 > iv1 * 1.10:
+            shape = "front_high_falling"
+        elif iv0 < iv1 * 0.95 and ivl >= iv1:
+            shape = "contango"
+        else:
+            shape = "mixed"
+    return {
+        "iv0": iv0, "em0": em0, "sigma0": sigma0, "iv1": iv1, "em1": em1, "dte1": dte1,
+        "ivl": ivl, "sigma1": sigma1, "rv5": rv5, "rv20": rv20, "rv5d": rv5d,
+        "rv20same": rv20same, "ratio0": ratio0, "ratio1": ratio1, "shape": shape,
+        "e0_exp": str(e0.get("expiration") or "")[5:10] or "下一档",
+        "last_exp": str(last.get("expiration") or "")[5:10] or "末档",
+        "vix": num(ctx.get("vix")),
+        "r5ratio": num(ir.get("ratio_5d")), "r20ratio": num(ir.get("ratio_20d")),
+    }
+
+
+def _state_direction(snap: Dict[str, Any], radar: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    reg = snap.get("regime") or {}
+    loc = snap.get("location") or {}
+    trend = str(reg.get("trend") or "").upper()
+    spot = num(snap.get("spot"))
+    flip = num(loc.get("flip_primary"))
+    mom = num((snap.get("momentum") or {}).get("price_momentum"))
+    pb = (snap.get("confirmation") or {}).get("price_break")
+    gamma = str(reg.get("gamma") or "—")
+    age = num(reg.get("age"))
+    trans = str(reg.get("transition") or "").upper()
+    validated = _validated_setup(radar)
+    age_txt = f"{age:.0f}" if age is not None else "—"
+    mom_txt = f"{mom * 100.0:+.2f}%" if mom is not None else "—"
+    pb_txt = "是" if pb is True else ("否" if pb is False else "—")
+    if trend in ("UP", "DOWN"):
+        base = "bull" if trend == "UP" else "bear"
+        strength = "弱"
+        if validated:
+            same = mom is not None and ((trend == "UP" and mom > 0) or (trend == "DOWN" and mom < 0))
+            if pb and same and (age is None or age >= 2) and trans != "SWITCH":
+                strength = "中"
+            if pb and same and (age or 0) >= 3 and trans != "SWITCH":
+                strength = "强"
+        lean = f"中性偏 {base}" if strength == "弱" else f"偏 {base}"
+        detail = (
+            f"趋势 {trend}｜位置 {esc(loc.get('price_location') or '—')}｜价格动量 {mom_txt}｜价格破位 {pb_txt}｜"
+            f"Gamma {esc(gamma)}（只作放大，不作方向）｜{'已验证 setup' if validated else '无已验证 setup → 强度封顶弱'}。"
+            "方向倾向只来自 trend + price，Flip/GEX 不进入方向。"
+        )
+        if spot and flip:
+            if trend == "DOWN":
+                if spot < flip:
+                    inval = f"收盘站回 {flip:.2f} 上方 → 偏 bear 减弱；trend 转 RANGE/UP → 失效"
+                else:
+                    inval = f"trend 转 RANGE/UP → 偏 bear 失效；收盘跌破 {flip:.2f} → 偏 bear 加强"
+            else:
+                if spot > flip:
+                    inval = f"收盘跌回 {flip:.2f} 下方 → 偏 bull 减弱；trend 转 RANGE/DOWN → 失效"
+                else:
+                    inval = f"trend 转 RANGE/DOWN → 偏 bull 失效；收盘站上 {flip:.2f} → 偏 bull 加强"
+        else:
+            inval = "trend 状态切换 → 失效"
+        return {"lean": lean, "strength": strength, "horizon": f"当日–次日（趋势状态 {age_txt} 天）",
+                "detail": detail, "invalidation": inval, "evidence": "C", "grade": "c"}
+    detail = (
+        f"趋势 {trend or '—'}｜位置 {esc(loc.get('price_location') or '—')}｜价格动量 {mom_txt}｜价格破位 {pb_txt}｜"
+        f"Gamma {esc(gamma)}（只作放大，不作方向）｜无方向性趋势。"
+    )
+    return {"lean": "中性", "strength": "—", "horizon": "当日–次日",
+            "detail": detail, "invalidation": "trend 转 UP/DOWN → 重新评估", "evidence": "—", "grade": "c"}
+
+
+def _state_vol(snap: Dict[str, Any]) -> Dict[str, Any]:
+    m = _vol_metrics(snap)
+    iv0, iv1, ivl = m["iv0"], m["iv1"], m["ivl"]
+    if m["shape"] == "unknown":
+        return {"headline": "N/A（期限结构数据不足）", "strength": "—", "horizon": "分期限",
+                "detail": "0DTE/下一档 ATM IV 或末档 IV 缺失，无法判断期限路径。",
+                "invalidation": "补齐 0DTE 与 forward expirations 的 ATM IV 后重算。", "evidence": "—", "grade": "c"}
+    if m["shape"] == "front_event_then_rise":
+        head = "今日高 → 下一档低 → 之后升"
+    elif m["shape"] == "front_high_falling":
+        head = "今日高 → 之后回落"
+    elif m["shape"] == "contango":
+        head = "逐档上升（contango）"
+    else:
+        head = "混合/平坦"
+    parts = []
+    if iv0 is not None and iv1 is not None and ivl is not None:
+        parts.append(f"0DTE {iv0 * 100:.1f}% → {m['e0_exp']} {iv1 * 100:.1f}% → {m['last_exp']} {ivl * 100:.1f}%")
+    if m["em0"] and m["sigma0"] and m["rv5d"]:
+        parts.append(f"0DTE 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 日均 {m['rv5d']:.2f}% → {m['ratio0']:.1f}×")
+    if m["em1"] and m["sigma1"] and m["rv20same"]:
+        parts.append(f"{m['e0_exp']} 跨式 ±{m['em1']:.2f}%（1σ≈{m['sigma1']:.2f}%）vs RV20 同期 {m['rv20same']:.2f}% → {m['ratio1']:.1f}×")
+    if m["r5ratio"]:
+        parts.append(f"年化 IV/RV5 {m['r5ratio']:.2f}× 是年化口径，不是同期限溢价")
+    if m["vix"]:
+        parts.append(f"VIX {m['vix']:.2f}（30天，市场级）")
+    detail = "；".join(parts) + "。"
+    inv = []
+    if iv1 is not None:
+        inv.append(f"下一档 {m['e0_exp']} ATM IV 升破 {iv1 * 100 + 2:.1f}%（+2pt）→ 下一档低定价被推翻")
+    if iv0 is not None:
+        inv.append(f"0DTE IV 回落至 {iv0 * 100 - 5:.1f}% 下方 → 今日事件溢价消退")
+    return {"headline": head, "strength": "期限分化", "horizon": "当日 / 下一档 / 1–2 周",
+            "detail": detail, "invalidation": "；".join(inv) or "期限结构数据不足。",
+            "evidence": "B", "grade": "b"}
+
+
+def _state_pricing(snap: Dict[str, Any]) -> Dict[str, Any]:
+    m = _vol_metrics(snap)
+    r0, r1 = m["ratio0"], m["ratio1"]
+    if r0 is None:
+        v0 = "N/A"
+    elif r0 > 1.25:
+        v0 = "偏贵（轻度）"
+    elif r0 < 0.85:
+        v0 = "偏便宜"
+    else:
+        v0 = "大致相当"
+    if r1 is None:
+        v1 = "N/A"
+    elif r1 > 1.15:
+        v1 = "偏贵"
+    elif r1 < 0.85:
+        v1 = "不贵/偏低"
+    else:
+        v1 = "中性"
+    head = f"0DTE {v0}；{m['e0_exp']} {v1}"
+    parts = []
+    if m["em0"] and m["sigma0"] and m["rv5d"]:
+        parts.append(f"0DTE 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 日均 {m['rv5d']:.2f}% → {r0:.1f}×")
+    if m["em1"] and m["sigma1"] and m["rv20same"]:
+        parts.append(f"{m['e0_exp']} 跨式 ±{m['em1']:.2f}%（1σ≈{m['sigma1']:.2f}%）vs RV20 同期 {m['rv20same']:.2f}% → {r1:.1f}×")
+    if m["r5ratio"] or m["r20ratio"]:
+        parts.append(f"年化 IV/RV5 {m['r5ratio']:.2f}×、IV/RV20 {m['r20ratio']:.2f}× 不能直接当同期限溢价")
+    detail = "；".join(parts) + "。RV20 是滚动窗口，可能含尖峰；“偏低”≠该买。"
+    return {"headline": head, "short": v0, "strength": "中", "horizon": "分期限",
+            "detail": detail, "invalidation": "0DTE IV 回落或下一档 IV 上修 → 重算；RV20 窗口变化 → 重算",
+            "evidence": "B", "grade": "b"}
+
+
+def _state_structure(snap: Dict[str, Any]) -> Dict[str, Any]:
+    spot = num(snap.get("spot"))
+    above, below, atm = _nearest_struct(snap)
+    if not spot:
+        return {"headline": "N/A", "strength": "—", "horizon": "当日–本周",
+                "detail": "现价缺失。", "invalidation": "—", "evidence": "—", "grade": "c"}
+    first_above = above[0] if above else None
+    first_below = below[0] if below else None
+    up_txt = _short_level(first_above, spot) if first_above else "无有效位"
+    dn_txt = _short_level(first_below, spot) if first_below else "无有效位"
+    head = f"上行 {first_above['price']:.2f}；下行 {first_below['price']:.2f}" if (first_above and first_below) else f"上行 {up_txt}；下行 {dn_txt}"
+    detail = (
+        f"上方：{' → '.join(_short_level(l, spot) for l in above[:3]) or '无'}；"
+        f"下方：{' → '.join(_short_level(l, spot) for l in below[:3]) or '无'}"
+    )
+    if atm:
+        detail += f"；0DTE ATM {atm[0]['price']:.2f} 是盘中钉住参考，不是方向位"
+    detail += "。"
+    return {"headline": head, "strength": "中", "horizon": "当日–本周",
+            "detail": detail, "invalidation": "收盘站稳/跌破才确认；墙位是模型观察位；负 Gamma 只说明放大，不是方向",
+            "evidence": "B", "grade": "b"}
+
+
+def _state_trade(snap: Dict[str, Any], radar: Optional[Dict[str, Any]],
+                 direction: Dict[str, Any], pricing: Dict[str, Any]) -> Dict[str, Any]:
+    validated = _validated_setup(radar)
+    trigs = radar.get("triggered") or [] if radar else []
+    trig_txt = "、".join(str(x.get("setup_id", "?")) for x in trigs) or "无"
+    if validated:
+        head = "有验证 setup：按规则"
+        detail = f"方向 {direction['lean']}（{direction['strength']}）；0DTE 定价 {pricing['short']}；已验证 Setup：{trig_txt}。"
+    elif direction["strength"] in ("弱", "—") or direction["lean"] == "中性":
+        head = "不交易/观察优先"
+        detail = (f"方向 {direction['lean']}（{direction['strength']}）；0DTE 定价 {pricing['short']}；"
+                  f"Setup 触发：{trig_txt}，未达验证资格，不可作为信号；无已验证 setup → 不升级为交易信号。")
+    else:
+        head = "价差优先"
+        detail = f"方向 {direction['lean']}（{direction['strength']}）；0DTE 定价 {pricing['short']}；方向性需等收盘确认。"
+    return {"headline": head, "answer": "不交易/观察优先；若必须表达，defined-risk 价差优于裸方向性" if head == "不交易/观察优先" else head,
+            "strength": "规则", "horizon": "今日",
+            "detail": detail, "invalidation": "收盘确认 + IV/量能同向 + 样本外验证 → 才升级为候选；否则维持观察",
+            "evidence": "规则", "grade": "ref"}
+
+
+def _state_card(snap: Dict[str, Any], radar: Optional[Dict[str, Any]] = None,
+                history: Optional[List[Dict[str, Any]]] = None,
+                chain_stats: Optional[Dict[str, Any]] = None) -> str:
+    d = _state_direction(snap, radar)
+    v = _state_vol(snap)
+    p = _state_pricing(snap)
+    s = _state_structure(snap)
+    t = _state_trade(snap, radar, d, p)
+    headline = f"{d['lean']}（{d['strength']}）｜{v['headline']}｜{p['headline']}｜{t['headline']}"
+    rows = [
+        ("方向", "DIRECTION", d["lean"], f"{d['strength']} · {d['horizon']}", d["detail"], d["invalidation"], d["grade"], f"证据 {d['evidence']}"),
+        ("波动", "VOLATILITY", v["headline"], f"{v['strength']} · {v['horizon']}", v["detail"], v["invalidation"], v["grade"], f"证据 {v['evidence']}"),
+        ("定价", "PRICING", p["headline"], f"{p['strength']} · {p['horizon']}", p["detail"], p["invalidation"], p["grade"], f"证据 {p['evidence']}"),
+        ("结构", "STRUCTURE", s["headline"], f"{s['strength']} · {s['horizon']}", s["detail"], s["invalidation"], s["grade"], f"证据 {s['evidence']}"),
+        ("交易", "TRADE", t["answer"], f"{t['strength']} · {t['horizon']}", t["detail"], t["invalidation"], t["grade"], t["evidence"]),
+    ]
+    row_html = "".join(
+        f'<div class="state-row">'
+        f'<div class="state-q">{esc(q)}<span>{esc(en)}</span></div>'
+        f'<div class="state-main"><div class="state-a">{esc(a)}<em>{esc(meta)}</em></div>'
+        f'<div class="state-d">{esc(detail)}</div>'
+        f'<div class="state-x">失效/改变：{esc(inv)}</div></div>'
+        f'<span class="evi {cls}">{esc(label)}</span></div>'
+        for q, en, a, meta, detail, inv, cls, label in rows
+    )
+    return (
+        f'<section class="card statecard">'
+        f'<div class="sec-head"><div><div class="eyebrow">00 · 状态卡 · 先看这个</div>'
+        f'<h2>一句话：{esc(headline)}</h2></div>'
+        f'<span class="badge amber">规则化 · 条件性</span></div>'
+        f'<p class="sec-sub">五问：方向 / 波动 / 定价 / 结构 / 交易。每行带期限、证据等级与失效条件；不是 Bull/Bear 预测，不构成交易建议。</p>'
+        f'<div class="state-rows">{row_html}</div>'
+        f'<div class="note"><b>证据等级：</b>A=直接观察（价格/成交/报价）；B=模型或推算（GEX/IV/RV/Flip）；C=推断（方向倾向/资金方向）。'
+        f'<b>方向强度：</b>无已验证 Setup 时封顶“弱”。<b>已回测否决的结论不使用：</b>“负 Gamma=看跌”“Flip 穿越=方向”。</div>'
+        f'</section>'
+    )
+
+
+def _gex_section(snap: Dict[str, Any], chain_stats: Optional[Dict[str, Any]] = None,
+                 prev_snap: Optional[Dict[str, Any]] = None) -> str:
+    p3 = snap.get("p3") or {}
+    gex = p3.get("gex") or {}
+    cov = p3.get("coverage") or {}
+    net_snap = num(gex.get("net_gex"), 0) / 1e6
+    br = _gex_breakdown(chain_stats, snap)
+    if not br:
+        return (
+            '<section class="card"><div class="sec-head"><div><div class="eyebrow">03B · GEX 敞口分布</div>'
+            '<h2>GEX 分档：N/A</h2></div></div>'
+            '<div class="note">本标的当前链快照无 IV/合约明细，无法按到期/行权价拆分；仅显示快照净 GEX。'
+            '模型口径：call +、put −，OI 视为客户仓位，dealer 方向不可观测；$/1 点变动。</div></section>'
+        )
+    total_m = br["total"] / 1e6
+    zero = br["zero"]
+    lead = br["lead"]
+    zero_share = (zero["gex"] / br["total"] * 100.0) if (zero and br["total"]) else None
+    lead_share = (lead["gex"] / br["total"] * 100.0) if (lead and br["total"]) else None
+    if lead:
+        zero_txt = f"{zero_share:+.1f}%" if zero_share is not None else "N/A"
+        head = f"净 GEX {net_snap:+.0f}M（$/1点）｜0DTE 占 {zero_txt}｜主导 {lead['exp'][5:]} {lead_share:+.1f}%"
+    else:
+        head = f"净 GEX {net_snap:+.0f}M（$/1点）"
+    rows = []
+    zero_exp = str((snap.get("zero_dte") or {}).get("expiration") or "")[:10]
+    for e in br["by_exp"]:
+        top_txt = "、".join(
+            f"{k:.0f}{'C' if r == 'call' else 'P'} {v / 1e6:+.1f}M" for k, r, v in e["top"]
+        )
+        style = ' style="background:rgba(242,193,78,.06)"' if e["exp"] == zero_exp else ""
+        rows.append(
+            f'<tr{style}><td>{esc(e["exp"][5:])}</td><td>{e["dte"]}</td>'
+            f'<td>{e["gex"] / 1e6:+.1f}</td><td>{e["share_net"]:+.1f}%</td>'
+            f'<td>{e["share_gross"]:.1f}%</td><td class="top">{esc(top_txt)}</td></tr>'
+        )
+    table = (
+        '<table class="gtable"><thead><tr><th>到期</th><th>DTE</th><th>GEX $M/1pt</th>'
+        '<th>占净</th><th>占各到期|GEX|</th><th>Top strikes</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table>'
+    )
+    diff = total_m - net_snap
+    note_parts = [
+        f"拆分合计 {total_m:+.1f}M vs 快照 {net_snap:+.1f}M（差 {diff:+.1f}M）；"
+        f"有效覆盖 {num(cov.get('effective_gex_coverage_pct'), 0):.1f}%、OI 覆盖 {num(cov.get('oi_coverage_pct'), 0):.1f}%、"
+        f"用 {gex.get('n_used', '—')} / 跳 {gex.get('n_skipped', '—')}",
+        "模型：call +、put −（OI 视为客户仓位，dealer 方向不可观测）；BS 欧式、sticky-strike IV；"
+        f"$/1 点；$/1% ≈ ×spot/100 ≈ {net_snap * (num(snap.get('spot'), 0) or 0) / 100:+.0f}M",
+    ]
+    if zero:
+        note_parts.append(
+            f"0DTE（{zero['exp'][5:]}）GEX {zero['gex'] / 1e6:+.1f}M，占净 {zero_share:+.1f}%、"
+            f"占|GEX| {zero['share_gross']:.1f}%；收盘后 roll off 的影响约 {zero['gex'] / 1e6:+.1f}M"
+        )
+    if lead:
+        note_parts.append(
+            f"主导 {lead['exp']}（{lead['gex'] / 1e6:+.1f}M，占净 {lead_share:+.1f}%）；"
+            "近端墙位与月到期墙位不可混用"
+        )
+    note_parts.append("占净 = 该到期 GEX / 净 GEX；正值=同向（负贡献），负值=反向抵消；因正负抵消，占比可 >100% 或为负")
+    attr = _gex_spot_attr(br["rows"], snap, prev_snap)
+    if attr:
+        act = attr["actual"] / 1e6
+        sp = attr["spot_effect"] / 1e6
+        ratio_txt = f"（spot 效应是实际变化的 {abs(attr['spot_effect']) / abs(attr['actual']):.1f}×）" if attr["actual"] else ""
+        note_parts.append(
+            f"固定 spot 反事实：上一快照（{attr['prev_created']}）spot {attr['prev_spot']:.2f}、GEX {attr['prev_gex'] / 1e6:+.1f}M；"
+            f"当前 spot {attr['cur_spot']:.2f}、GEX {attr['cur_gex'] / 1e6:+.1f}M。"
+            f"用当前链固定 OI/IV，把 spot 从 {attr['cur_spot']:.2f} 移到 {attr['prev_spot']:.2f}：GEX {attr['cur_at_prev'] / 1e6:+.1f}M → "
+            f"spot 效应 {sp:+.1f}M{ratio_txt}；实际变化 {act:+.1f}M；OI/IV 抵消 {attr['oi_effect'] / 1e6:+.1f}M（近似）"
+        )
+    else:
+        note_parts.append("固定 spot 反事实：无上一快照或链明细，N/A")
+    return (
+        f'<section class="card"><div class="sec-head"><div><div class="eyebrow">03B · GEX 敞口分布</div>'
+        f'<h2>{esc(head)}</h2></div></div>'
+        f'<p class="sec-sub">按到期拆分 GEX；Top strikes 按 |GEX| 排序。ΔGEX 含 spot 移动，不能直接读成资金方向。</p>'
+        f'{table}'
+        f'<div class="note">{"；".join(note_parts)}。</div></section>'
+    )
+
+
+def _wall_layers(snap: Dict[str, Any]) -> str:
+    loc = snap.get("location") or {}
+    walls = loc.get("walls_v1") or {}
+    cw = walls.get("call") or {}
+    pw = walls.get("put") or {}
+    exps = ((snap.get("forward") or {}).get("expirations") or [])
+    e0 = exps[0] if exps else {}
+    ewise = exps[1:4]
+
+    def wl(w: Dict[str, Any], side: str) -> str:
+        if not w or not w.get("strike"):
+            return '<div class="wl-item dim">无</div>'
+        extra = []
+        if w.get("classification") or w.get("class"):
+            extra.append(str(w.get("classification") or w.get("class")))
+        if w.get("dominance") is not None:
+            extra.append(f"主导 {num(w.get('dominance'), 0):.2f}×")
+        fb = w.get("fallback_from_remote") or {}
+        if fb:
+            extra.append(f"回退自 {num(fb.get('strike'), 0):.0f}")
+        oi = f"OI {kfmt(w.get('oi'))}" if w.get("oi") is not None else ""
+        return f'<div class="wl-item"><b>{num(w.get("strike"), 0):.0f} {side}</b> <span>{esc(" · ".join(x for x in [oi, *extra] if x))}</span></div>'
+
+    agg = wl(cw, "Call") + wl(pw, "Put")
+    near = wl(e0.get("call_wall") or {}, "Call") + wl(e0.get("put_wall") or {}, "Put")
+    indiv = []
+    for e in ewise:
+        exp = str(e.get("expiration") or "")[5:10]
+        c = e.get("call_wall") or {}
+        p = e.get("put_wall") or {}
+        c_txt = f"{num(c.get('strike'), 0):.0f} {c.get('class') or '—'}" if c.get("strike") else "—"
+        p_txt = f"{num(p.get('strike'), 0):.0f} {p.get('class') or '—'}" if p.get("strike") else "—"
+        indiv.append(
+            f'<div class="wl-item"><b>{esc(exp)}</b> <span>C {esc(c_txt)} / P {esc(p_txt)}</span></div>'
+        )
+    return (
+        f'<div class="wall-layers">'
+        f'<div class="wl-col"><h4>全档聚合（walls_v1）</h4>{agg}</div>'
+        f'<div class="wl-col"><h4>最近到期 {esc(str(e0.get("expiration") or "")[5:10])}</h4>{near}</div>'
+        f'<div class="wl-col"><h4>单到期（{esc(str(exps[1].get("expiration") or "")[5:10]) if len(exps) > 1 else "—"} 起）</h4>{"".join(indiv) or "<div class=wl-item dim>无</div>"}</div>'
+        f'</div>'
+        f'<div class="note"><b>墙位三层口径：</b>全档聚合 = 全部到期 OI 堆叠（不是单到期墙）；最近到期 = 最近一个到期档的 call_wall/put_wall；'
+        f'单到期 = 每个到期档自己的墙位。三者不可混用。过滤：加权权利金 &lt; $0.05 或成交 &lt; 100 张标“彩票/噪音”，不计入有效墙位；'
+        f'距现价 &gt;15% 的远端墙不进主图；PRIMARY 需通过过滤；fallback_from_remote 表示主墙过远回落。</div>'
+    )
+
+
+def _conditional_state_section(snap: Dict[str, Any]) -> str:
+    spot = num(snap.get("spot"))
+    loc = snap.get("location") or {}
+    flip = num(loc.get("flip_primary"))
+    exps = ((snap.get("forward") or {}).get("expirations") or [])
+    e0 = exps[0] if exps else {}
+    expmove_pct = num(e0.get("expmove_pct"))
+    if not spot:
+        return '<section class="card"><div class="eyebrow">04 · 条件路径</div><h2>现价缺失，状态机跳过</h2></section>'
+    above, below, atm = _nearest_struct(snap)
+    fa = above[0] if above else None
+    fb = below[0] if below else None
+    if flip:
+        side = "下方" if spot < flip else "上方"
+        dist = (spot / flip - 1.0) * 100.0
+        em_txt = f" · {abs(dist / expmove_pct):.1f}×EM" if expmove_pct else ""
+        heading = f"当前 {spot:.2f} 位于 Primary Flip {flip:.2f} {side}（{dist:+.2f}%{em_txt}）；盘中状态，待收盘确认。"
+        if spot < flip:
+            inval = f"收盘站回 {flip:.2f} 上方 → below_flip 状态失效"
+        else:
+            inval = f"收盘跌回 {flip:.2f} 下方 → above_flip 状态失效"
+    else:
+        dist = None
+        heading = f"当前 {spot:.2f}；Primary Flip 缺失，只看上下方最近结构位。"
+        inval = "结构位重算 → 状态重估"
+
+    def state_of(l: Dict[str, Any]) -> str:
+        if l["kind"] == "flip":
+            if spot < l["price"]:
+                return "已位于 Flip 下方（盘中，待收盘确认）"
+            return "已位于 Flip 上方（盘中，待收盘确认）"
+        if l["kind"] == "put_wall" and l["price"] > spot:
+            return "上方观察（已跌穿，ITM）"
+        if l["kind"] == "call_wall" and l["price"] < spot:
+            return "下方观察（已站上，ITM）"
+        return "上方观察（未触及）" if l["price"] > spot else "下方观察（未触及）"
+
+    up_txt = _short_level(fa, spot) if fa else "无有效位"
+    dn_txt = _short_level(fb, spot) if fb else "无有效位"
+    flip_txt = f"{flip:.2f}" if flip is not None else "—"
+    if flip is None:
+        loc_desc = (
+            f'现价 <b>{spot:.2f}</b>；Primary Flip 缺失；price_location '
+            f'<b>{esc(loc.get("price_location") or "—")}</b>。盘中状态，收盘确认待定。'
+        )
+    else:
+        loc_desc = (
+            f'现价 {"低于" if spot < flip else "高于"} Primary Flip <b>{flip_txt}</b>'
+            f'{f"（{dist:+.2f}%）" if dist is not None else ""}；price_location '
+            f'<b>{esc(loc.get("price_location") or "—")}</b>。盘中状态，收盘确认待定。'
+        )
+    loc_card = (
+        f'<div class="path"><div class="dir">当前位置 · LOCATION</div>'
+        f'<div class="val neu">{spot:.2f}</div>'
+        f'<div class="desc">{loc_desc}</div></div>'
+    )
+    up_card = (
+        f'<div class="path"><div class="dir">上行触发 · TRIGGER UP</div>'
+        f'<div class="val up">{fa["price"]:.2f}</div>'
+        f'<div class="desc">{esc(up_txt)}；{"未触发" if fa else "无有效位"}。收盘站稳才确认，跌回下方失效。</div></div>'
+        if fa else
+        '<div class="path"><div class="dir">上行触发 · TRIGGER UP</div><div class="val up">—</div><div class="desc">上方无有效结构位。</div></div>'
+    )
+    dn_card = (
+        f'<div class="path"><div class="dir">下行触发 · TRIGGER DOWN</div>'
+        f'<div class="val down">{fb["price"]:.2f}</div>'
+        f'<div class="desc">{esc(dn_txt)}；{"未触发" if fb else "无有效位"}。收盘跌破才确认，站回失效。</div></div>'
+        if fb else
+        '<div class="path"><div class="dir">下行触发 · TRIGGER DOWN</div><div class="val down">—</div><div class="desc">下方无有效结构位。</div></div>'
+    )
+    rows = []
+    for l in (above[:3] + list(reversed(below[:3]))):
+        rows.append(
+            f'<tr><td>{l["price"]:.2f}</td><td>{esc(l["label"])}</td><td>{esc(l["layer"])}</td>'
+            f'<td>{(l["price"] / spot - 1.0) * 100.0:+.2f}%</td><td>{esc(state_of(l))}</td></tr>'
+        )
+    table = (
+        '<table class="gtable"><thead><tr><th>价位</th><th>类型</th><th>层级</th><th>距现价</th><th>当前状态</th></tr></thead>'
+        f'<tbody>{"".join(rows) or "<tr><td colspan=5>无结构位</td></tr>"}</tbody></table>'
+    )
+    return (
+        f'<section class="card"><div class="sec-head"><div><div class="eyebrow">04 · 条件路径（状态机）</div>'
+        f'<h2>{esc(heading)}</h2></div></div>'
+        f'<div class="paths">{loc_card}{up_card}{dn_card}</div>'
+        f'{table}'
+        f'<div class="note"><b>判定口径：</b>以收盘 / 稳定站上为准；盘中瞬时触线只算警报，不算确认。'
+        f'当前状态的失效：{esc(inval)}；下行/上行确认以收盘为准。观察线不是预测线；当前已在 Flip 下方时，Flip 是“收复位”，不是“跌破触发位”。</div>'
+        f'</section>'
+    )
+
+
 def _quality_tiles(snap: Dict[str, Any]) -> str:
     p3 = snap.get("p3") or {}
     loc = snap.get("location") or {}
@@ -518,21 +1223,28 @@ def _quality_tiles(snap: Dict[str, Any]) -> str:
         f"{num(l.get('price'), 0):.2f} {l.get('type', '')}" for l in levels
     ) or "—"
 
+    flip_dp = num(fc.get("flip_distance_pct_15y"))
+    flip_val = f"{flip_dp:.1f}%" if flip_dp is not None else "N/A"
+    flip_sub = (
+        f"15 年距离分位（不是命中率/可靠性）· Flip 5日稳定区间 {num(stab.get('range_pct'), 2):.2f}% · {stab.get('label', '—')}"
+        if flip_dp is not None else
+        "15y oi_history 未提供（仅 SPY/QQQ 有）；不以 0 代替"
+    )
     tiles = [
         (
-            "GEX 质量",
+            "GEX 质量（$/1点）",
             f"{num(cov.get('effective_gex_coverage_pct'), 0):.1f}%",
             f"有效覆盖 · OI 覆盖 {num(cov.get('oi_coverage_pct'), 0):.1f}% · 用 {gex.get('n_used', '—')} / 跳 {gex.get('n_skipped', '—')}",
         ),
         (
             "墙位强度",
-            f"Call {num(cw.get('dominance'), 0):.2f}×",
-            f"750 {cw.get('strength', '—')} · {cw.get('classification', '—')} ｜ Put {pw.get('strike', '—')} {num(pw.get('dominance'), 0):.2f}× {pw.get('classification', '—')}",
+            f"Call {num(cw.get('strike'), 0):.0f} {num(cw.get('dominance'), 0):.2f}×",
+            f"{cw.get('strength', '—')} · {cw.get('classification', '—')} ｜ Put {num(pw.get('strike'), 0):.0f} {num(pw.get('dominance'), 0):.2f}× {pw.get('classification', '—')}",
         ),
         (
-            "Flip 质量",
-            f"{num(fc.get('flip_distance_pct_15y'), 0):.1f}%",
-            f"15 年距离分位 · 5 日区间 {num(stab.get('range_pct'), 2):.2f}% · {stab.get('label', '—')}",
+            "Flip 距离分位（15年）",
+            flip_val,
+            flip_sub,
         ),
         (
             "汇合位",
@@ -549,8 +1261,8 @@ def _quality_tiles(snap: Dict[str, Any]) -> str:
 
 # ---------------------------------------------------------------- IV term
 
-def iv_term_svg(exps: List[Dict[str, Any]]) -> str:
-    W, H = 780, 150
+def iv_term_svg(exps: List[Dict[str, Any]], prev_iv: Optional[Dict[str, float]] = None) -> str:
+    W, H = 780, 170
     x0, x1 = 48, 748
     top, bot = 20, 112
     vals = [num(e.get("atm_iv"), 0) * 100 for e in exps]
@@ -579,13 +1291,20 @@ def iv_term_svg(exps: List[Dict[str, Any]]) -> str:
     )
     for i, (x, v, e) in enumerate(zip(xs, vals, exps)):
         hot = i == 0
+        exp = str(e.get("expiration", ""))[5:]
+        delta_txt = ""
+        if prev_iv:
+            prev = prev_iv.get(str(e.get("expiration", ""))[:10])
+            if prev is not None:
+                delta_txt = f" · ΔIV {v - prev * 100.0:+.1f}pt"
         parts.append(
             f'<circle cx="{x:.1f}" cy="{y(v):.1f}" r="{5 if hot else 4}" fill="{"#f2c14e" if hot else "#5b9dff"}" stroke="#0d1218" stroke-width="2"/>'
             f'<text x="{x:.1f}" y="{y(v) - 12:.1f}" fill="{"#f2c14e" if hot else "#cfe0f2"}" font-size="11.5" font-weight="700" text-anchor="middle">{v:.1f}%</text>'
-            f'<text x="{x:.1f}" y="{bot + 22:.1f}" fill="#9cafc2" font-size="10.5" text-anchor="middle">{esc(str(e.get("expiration", ""))[5:])} · DTE {e.get("dte", "—")}</text>'
+            f'<text x="{x:.1f}" y="{bot + 22:.1f}" fill="#9cafc2" font-size="10.5" text-anchor="middle">{esc(exp)} · DTE {e.get("dte", "—")}</text>'
+            f'<text x="{x:.1f}" y="{bot + 38:.1f}" fill="#6a7d91" font-size="9.5" text-anchor="middle">{esc(delta_txt.replace(" · ", "")) if delta_txt else "ΔIV N/A"}</text>'
         )
     parts.append('<defs><linearGradient id="ivfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b9dff" stop-opacity="0.22"/><stop offset="1" stop-color="#5b9dff" stop-opacity="0"/></linearGradient></defs>')
-    return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="ATM IV 期限结构">' + "".join(parts) + "</svg>"
+    return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="ATM IV 期限结构（含 ΔIV）">' + "".join(parts) + "</svg>"
 
 
 # ---------------------------------------------------------------- volatility panel
@@ -600,6 +1319,9 @@ def _vol_panel(snap: Dict[str, Any]) -> str:
     reg = ve.get("regime") or {}
     inputs = reg.get("inputs") or {}
     conf = snap.get("confirmation") or {}
+    z = snap.get("zero_dte") or {}
+    vm = _vol_metrics(snap)
+    near_label = f"0DTE ATM IV（{str(z.get('expiration') or '今日')[:10]} 到期）" if (z.get("atm_iv") is not None or z.get("expected_move_pct") is not None) else "ATM IV（近端）"
 
     atm = num(ir.get("atm_iv_near"))
     atmp = atm * 100 if atm is not None else None
@@ -638,12 +1360,13 @@ def _vol_panel(snap: Dict[str, Any]) -> str:
     iv_mom1 = num(mom.get("iv_momentum_1d"))
 
     chips = [
-        ("IV/RV5", f"{r5:.2f}×" if r5 is not None else "—", "隐含/5日已实现"),
-        ("IV/RV20", f"{r20:.2f}×" if r20 is not None else "—", "隐含/20日已实现"),
-        ("IV 分位", f"{iv_rank:.1f}" if iv_rank is not None else "—", "IV rank"),
-        ("Skew", f"{skew:.2f}" if skew is not None else "—", f"动量 {skew_mom:+.2f}" if skew_mom is not None else "—"),
+        ("IV/RV5（年化）", f"{r5:.2f}×" if r5 is not None else "—", "年化口径，非同期"),
+        ("IV/RV20（年化）", f"{r20:.2f}×" if r20 is not None else "—", "年化口径"),
+        ("IV Rank", f"{iv_rank:.1f}" if iv_rank is not None else "—", "0DTE ATM IV 历史分位"),
+        ("Skew（25Δ Put−Call）", f"{skew:.2f}" if skew is not None else "—",
+         (f"最近期限，百分点；动量 {skew_mom:+.2f}" if skew_mom is not None else "最近期限，百分点")),
         ("期限比", f"{term_ratio:.2f}" if term_ratio is not None else "—", f"动量 {term_mom:+.2f}" if term_mom is not None else "—"),
-        ("VIX", f"{vix_val:.2f}" if vix_val is not None else "—",
+        ("VIX（市场级）", f"{vix_val:.2f}" if vix_val is not None else "—",
          f"1d {vix_1d:+.1f}% · 5d {vix_5d:+.1f}% · 20d分位 {vix_pct:.0f}" if None not in (vix_1d, vix_5d, vix_pct) else "—"),
     ]
     chip_html = "".join(
@@ -660,23 +1383,28 @@ def _vol_panel(snap: Dict[str, Any]) -> str:
     flag_txt = " ｜ ".join(flags) if flags else "—"
 
     claim = "波动定价事实"
-    if atmp is not None and rv5 is not None and rv20 is not None:
-        claim = f"ATM IV {atmp:.1f}%：高于 RV5 {rv5:.1f}%（{r5:.2f}×），低于 RV20 {rv20:.1f}%（{r20:.2f}×）"
+    if vm["em0"] and vm["sigma0"] and vm["rv5d"]:
+        claim = (
+            f"0DTE 跨式 ±{vm['em0']:.2f}%（1σ≈{vm['sigma0']:.2f}%）vs RV5 日均 {vm['rv5d']:.2f}%（{vm['ratio0']:.1f}×）"
+        )
+        if vm["em1"] and vm["sigma1"] and vm["rv20same"]:
+            claim += f"；{vm['e0_exp']} 跨式 ±{vm['em1']:.2f}% vs RV20 同期 {vm['rv20same']:.2f}%（{vm['ratio1']:.1f}×）"
     elif atmp is not None:
-        claim = f"ATM IV {atmp:.1f}%"
+        claim = f"0DTE ATM IV {atmp:.1f}%（年化）"
     iv_mom_txt = f"{iv_mom:+.2f}" if iv_mom is not None else "—"
     iv_mom1_txt = f"{iv_mom1:+.2f}" if iv_mom1 is not None else "—"
     return (
         f'<section class="card">'
         f'<div class="sec-head"><div><div class="eyebrow">03 · 波动定价</div>'
         f'<h2>{esc(claim)}</h2></div></div>'
-        f'<p class="sec-sub">IV/RV &gt; 1 表示隐含波动高于已实现波动；这是定价事实，只作环境标注，不做方向判断。</p>'
+        f'<p class="sec-sub">0DTE 只有几小时，年化 IV 会被放大；IV/RV 年化比值（如 3.05×/1.06×）不是同期限溢价。'
+        f'0DTE 跨式≈0.8σ，1σ≈跨式/0.8；这是定价事实，只作环境标注，不做方向判断。</p>'
         f'<div class="vol-grid"><div class="vol-bars">'
-        + bar("ATM IV（近端）", atmp, "#5b9dff", "隐含")
-        + bar("RV5", rv5, "#4cd08a", "5日已实现")
-        + bar("RV20", rv20, "#f2c14e", "20日已实现")
+        + bar(near_label, atmp, "#5b9dff", "年化")
+        + bar("RV5（年化）", rv5, "#4cd08a", "5日已实现")
+        + bar("RV20（年化）", rv20, "#f2c14e", "20日已实现")
         + f'</div><div class="vchips">{chip_html}</div></div>'
-        f'<div class="note"><b>状态标记：</b>{esc(flag_txt)}；IV 动量 {iv_mom_txt}（1d {iv_mom1_txt}）｜趋势 {esc((snap.get("regime") or {}).get("trend", "—"))} ｜ IV 档 {esc((snap.get("regime") or {}).get("iv_level", "—"))}。'
+        f'<div class="note"><b>状态标记：</b>{esc(flag_txt)}；IV 动量(z) {iv_mom_txt}；0DTE IV 1D {iv_mom1_txt}pt（百分点）｜趋势 {esc((snap.get("regime") or {}).get("trend", "—"))} ｜ IV 档 {esc((snap.get("regime") or {}).get("iv_level", "—"))}。'
         f'均为快照字段，未做方向推导。</div></section>'
     )
 
@@ -841,9 +1569,9 @@ def _forward_cards(snap: Dict[str, Any], chain_stats: Optional[Dict[str, Any]] =
             + f'</div>{roll_html}'
             f'<details><summary>展开：本档数据与口径</summary>'
             f'<p>OI 存量：Call {num(e.get("call_oi"), 0):,.0f} / Put {num(e.get("put_oi"), 0):,.0f}（合计 {total_ois.get(str(e.get("expiration")), 0):,.0f}）。'
-            f'ExpMove ±{num(e.get("expmove_pct"), 0):.2f}%｜ATM IV {num(e.get("atm_iv"), 0) * 100:.1f}%｜ATM 行权价 {num(e.get("atm_strike"), 0):.0f}。'
+            f'ExpMove（ATM 跨式）±{num(e.get("expmove_pct"), 0):.2f}%｜ATM IV {num(e.get("atm_iv"), 0) * 100:.1f}%（年化）｜ATM 行权价 {num(e.get("atm_strike"), 0):.0f}。'
             f'成交量：Call {kfmt(e.get("call_volume"))} / Put {kfmt(e.get("put_volume"))}。'
-            f'ΔOI 为跨快照净变化，无法拆分开仓/平仓构成，不做方向推导。到期后该档集中位消失，结构位需按新到期档重看。</p></details>'
+            f'ΔOI = 与上一交易日同源 OI 的差（约 1 个交易日）；volume = 当日累计成交量（快照时点）；两者窗口不同，不能直接比较 ΔOI 与 volume，也不能拆分开/平仓构成，不做方向推导。到期后该档集中位消失，结构位需按新到期档重看。</p></details>'
             f'</article>'
         )
     return f'<div class="fgrid">{"".join(cards)}</div>' if cards else '<div class="muted small">无分档数据</div>'
@@ -879,15 +1607,16 @@ def _zero_dte_section(snap: Dict[str, Any]) -> str:
     return (
         f'<section class="card">'
         f'<div class="sec-head"><div><div class="eyebrow">07 · 0DTE（今日到期）</div>'
-        f'<h2>今日 0DTE：P/C {pc:.2f}，预期波动 <span style="color:var(--amber)">±{z_exp:.2f}%</span>，MaxPain {num(z.get("max_pain"), 0):.0f}</h2></div>'
+        f'<h2>今日 0DTE：P/C {pc:.2f}，0DTE 跨式 <span style="color:var(--amber)">±{z_exp:.2f}%</span>，MaxPain {num(z.get("max_pain"), 0):.0f}</h2></div>'
         f'<span class="badge amber">今日收盘后失效</span></div>'
         f'<div class="kpis">'
         f'<div class="kpi"><div class="kl">CALL OI</div><div class="kv" style="color:var(--call)">{kfmt(z.get("call_oi"))}</div><div class="ks">成交量 {kfmt(z.get("call_volume"))}</div></div>'
         f'<div class="kpi"><div class="kl">PUT OI</div><div class="kv" style="color:var(--put)">{kfmt(z.get("put_oi"))}</div><div class="ks">成交量 {kfmt(z.get("put_volume"))}</div></div>'
-        f'<div class="kpi"><div class="kl">ATM IV</div><div class="kv">{num(z.get("atm_iv"), 0) * 100:.1f}%</div><div class="ks">ATM 行权价 {num(z.get("atm_strike"), 0):.0f}</div></div>'
+        f'<div class="kpi"><div class="kl">0DTE ATM IV（年化）</div><div class="kv">{num(z.get("atm_iv"), 0) * 100:.1f}%</div><div class="ks">ATM 行权价 {num(z.get("atm_strike"), 0):.0f}</div></div>'
         f'</div>'
         f'<div class="dblock" style="border-top:0;padding-top:4px"><div class="dhead">ΔOI 最大变动（今日到期档）</div>{zrows}</div>'
-        f'<div class="note"><b>机制参考：</b>当日到期的 Gamma / 钉住行为由该档主导；上述 MaxPain 与集中位在今日收盘后全部失效。P/C = Put OI / Call OI（存量），不代表方向。</div>'
+        f'<div class="note"><b>机制参考：</b>当日到期的 Gamma / 钉住行为由该档主导；上述 MaxPain 与集中位在今日收盘后全部失效。P/C = Put OI / Call OI（存量），不代表方向。'
+        f'0DTE 跨式≈0.8σ；1σ≈跨式/0.8；年化 IV 只用于同一期限比较，不能直接和 RV5/RV20 年化值比。</div>'
         f'</section>'
     )
 
@@ -926,6 +1655,11 @@ def _radar_inner(radar: Optional[Dict[str, Any]]) -> Tuple[str, str, str, bool]:
             base = num(card.get("matched_base_rate"))
             lift = num(card.get("lift_pp"))
             seg = f"Setup {sid}："
+            n_val = card.get("n")
+            if n_val is not None:
+                seg += f"N={n_val}"
+                if card.get("n_eval") is not None:
+                    seg += f"（已评价 {card.get('n_eval')}）"
             if rate is not None:
                 seg += f"命中率 {rate * 100:.1f}%"
             if ci and ci[0] is not None:
@@ -934,6 +1668,16 @@ def _radar_inner(radar: Optional[Dict[str, Any]]) -> Tuple[str, str, str, bool]:
                 seg += f"｜同标的×月基率 {base * 100:.1f}%"
             if lift is not None:
                 seg += f"｜超额 {lift:+.1f}pp"
+            if card.get("cluster_weeks") is not None:
+                seg += f"｜独立事件≈周聚类 {card.get('cluster_weeks')}"
+            if card.get("span_start") and card.get("span_end"):
+                seg += f"｜跨度 {card.get('span_start')}~{card.get('span_end')}"
+            if card.get("hit_definition"):
+                seg += f"｜命中定义 {esc(card.get('hit_definition'))}"
+            if card.get("mfe") is not None and card.get("mae") is not None:
+                seg += f"｜MFE {float(card.get('mfe')) * 100:+.1f}% / MAE {float(card.get('mae')) * 100:+.1f}%"
+            if card.get("expectancy_after_cost") is None and card.get("expectancy_note"):
+                seg += f"｜{esc(card.get('expectancy_note'))}"
             seg += f"｜{esc(card.get('evidence') or '观察级（不可作为信号）')}"
             parts.append(seg)
         else:
@@ -977,7 +1721,7 @@ def _status_section(
     )
     regime_line = (
         f"趋势 <b>{esc(regime.get('trend', '—'))}</b> ｜ IV 档 <b>{esc(regime.get('iv_level', '—'))}</b> ｜ "
-        f"状态年龄 <b>{esc(regime.get('age', '—'))}</b> 天 ｜ 位置 <b>{esc(loc.get('price_location', '—'))}</b> ｜ "
+        f"状态年龄 <b>{esc(regime.get('age', '—'))}</b> 天 ｜ 位置 <b>{esc(loc.get('price_location') or '—')}</b> ｜ "
         f"Flip 来源 <b>{esc(loc.get('flip_source', '—'))}</b>"
     )
     lineage_parts = []
@@ -1008,7 +1752,7 @@ def _status_section(
         f'<div class="field-rows">'
         f'<div class="frow"><div class="fl">Regime<span>STATE</span></div><p>{regime_line}</p></div>'
         f'<div class="frow"><div class="fl">环境层<span>ENVIRONMENT</span></div>'
-        f'<p>Gamma {esc(regime.get("gamma", "—"))}｜GEX（存量）<b>{gex_m:+.0f}M</b>｜VIX <b>{vix:.1f}</b>（1d {vix1:+.1f}%）。'
+        f'<p>Gamma {esc(regime.get("gamma", "—"))}｜GEX（$/1点）<b>{gex_m:+.0f}M</b>｜VIX <b>{vix:.1f}</b>（1d {vix1:+.1f}%）。'
         f'<span class="evi cand">仅标注结构</span> 正 Gamma 的波动抑制未做等价验证，不启用“波动放大/抑制”结论。</p></div>'
         f'<div class="frow"><div class="fl">结构层<span>STRUCTURE</span></div>'
         f'<p>Call Wall <b>{num(cw.get("strike"), 0):.0f}（{esc(cw.get("classification", "—"))}）</b>，OI {kfmt(cw.get("oi"))}，距现价 {pct(cw.get("distance_pct"), 2)}；'
@@ -1635,6 +2379,31 @@ details p{font-size:11.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
 .evi.fact{color:var(--green);border-color:rgba(76,208,138,.32);background:rgba(76,208,138,.06)}
 .evi.cand{color:var(--amber);border-color:rgba(242,193,78,.32);background:rgba(242,193,78,.06)}
 .evi.ref{color:var(--call);border-color:rgba(74,163,255,.30);background:rgba(74,163,255,.06)}
+.evi.a{color:var(--green);border-color:rgba(76,208,138,.32);background:rgba(76,208,138,.06)}
+.evi.b{color:var(--call);border-color:rgba(74,163,255,.30);background:rgba(74,163,255,.06)}
+.evi.c{color:var(--amber);border-color:rgba(242,193,78,.32);background:rgba(242,193,78,.06)}
+.statecard{border-color:rgba(91,157,255,.38);background:linear-gradient(180deg,rgba(24,34,48,.96),rgba(14,20,28,.96))}
+.state-rows{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.state-row{display:grid;grid-template-columns:78px 1fr auto;gap:8px 12px;align-items:start;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+.state-q{font-size:11.5px;font-weight:750;color:var(--text);letter-spacing:.04em}
+.state-q span{display:block;font-size:9px;color:var(--dim);font-weight:500;margin-top:2px}
+.state-main{min-width:0}
+.state-a{font-size:15.5px;font-weight:750;line-height:1.35}
+.state-a em{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:500;margin-left:6px}
+.state-d{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:3px}
+.state-x{font-size:10.5px;color:var(--dim);line-height:1.5;margin-top:2px}
+.state-row .evi{margin-left:0;align-self:start}
+.gtable{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
+.gtable th,.gtable td{padding:6px 6px;border-top:1px solid var(--line2);text-align:right;vertical-align:top}
+.gtable th:first-child,.gtable td:first-child{text-align:left}
+.gtable th{color:var(--dim);font-weight:600;font-size:10px;border-top:0}
+.gtable td.top{text-align:left;color:var(--muted);font-size:10.5px}
+.wall-layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.wl-col{border:1px solid var(--line2);border-radius:10px;padding:9px 10px;background:var(--panel2);min-width:0}
+.wl-col h4{margin:0 0 5px;font-size:10px;letter-spacing:.04em;color:var(--dim);font-weight:600}
+.wl-item{font-size:11px;color:var(--muted);line-height:1.5;margin-top:2px}
+.wl-item b{color:var(--text);font-weight:650}
+.wl-item.dim{color:var(--dim)}
 .qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}
 .qchip{border:1px solid var(--line2);border-radius:9px;padding:6px 9px;display:flex;justify-content:space-between;align-items:center}
 .qchip span{font-size:10.5px;color:var(--muted)}
@@ -1720,6 +2489,10 @@ footer .strong{color:var(--muted)}
   .fgrid .fcard{padding:13px}
   .kpis{grid-template-columns:1fr 1fr}
   .qgrid{grid-template-columns:1fr 1fr}
+  .state-row{grid-template-columns:1fr}
+  .state-q span{display:inline;margin-left:6px}
+  .wall-layers{grid-template-columns:1fr}
+  .gtable{font-size:10.5px}
   .swipe{display:block}
 }
 """
@@ -1795,6 +2568,13 @@ def render_visual(
         if not any(_asof(x) == _asof(snap) for x in trail):
             trail = trail + [snap]
     trail = sorted(trail, key=lambda s: _asof(s))[-6:]
+    prev_snap = trail[-2] if len(trail) >= 2 else None
+    prev_iv: Dict[str, float] = {}
+    if prev_snap:
+        for pe in ((prev_snap.get("forward") or {}).get("expirations") or []):
+            pv = num(pe.get("atm_iv"))
+            if pv is not None:
+                prev_iv[str(pe.get("expiration") or "")[:10]] = pv
 
     # ---- expiry rows
     max_delta = max([max(num(e.get("put_delta_oi"), 0) or 0, num(e.get("call_delta_oi"), 0) or 0) for e in exps] + [1])
@@ -1806,12 +2586,17 @@ def render_visual(
         cdv = cdel or 0
         ptxt = "—" if pdel is None else signed_k(pdel)
         ctxt = "—" if cdel is None else signed_k(cdel)
+        prev_atm = prev_iv.get(str(e.get("expiration", ""))[:10])
+        dlt = (num(e.get("atm_iv"), 0) - prev_atm) * 100.0 if prev_atm is not None else None
+        dlt_span = (f'<span class="m"><i>ΔIV</i><b>{dlt:+.1f}pt</b></span>' if dlt is not None
+                    else '<span class="m"><i>ΔIV</i><b>N/A</b></span>')
         exp_rows.append(
             f'<div class="exp-row">'
             f'<div class="exp-id"><b>{esc(str(e.get("expiration", ""))[5:])}</b><span>DTE {e.get("dte", "—")}</span></div>'
             f'<div class="exp-metrics">'
-            f'<span class="m"><i>ExpMove</i><b>±{num(e.get("expmove_pct"), 0):.2f}%</b></span>'
-            f'<span class="m"><i>ATM IV</i><b>{num(e.get("atm_iv"), 0) * 100:.1f}%</b></span>'
+            f'<span class="m"><i>ExpMove（跨式）</i><b>±{num(e.get("expmove_pct"), 0):.2f}%</b></span>'
+            f'<span class="m"><i>ATM IV（年化）</i><b>{num(e.get("atm_iv"), 0) * 100:.1f}%</b></span>'
+            f'{dlt_span}'
             f'</div>'
             f'<div class="exp-bars">'
             f'<div class="bar-line"><span class="tag put">P</span><span class="track"><i class="put" style="width:{pdv / max_delta * 100:.1f}%"></i></span><span class="num">{ptxt}</span></div>'
@@ -1884,6 +2669,18 @@ def render_visual(
         if chain_stats else
         "本标的当日无链快照可读：成交量/权利金显示 N/A，不做彩票/噪音判定。"
     )
+    fc = p3.get("flip_context") or {}
+    fc_dp = num(fc.get("flip_distance_pct_15y"))
+    fc_stab = fc.get("stability_5d") or {}
+    if fc_dp is not None:
+        flip_ctx_note = (
+            f"Flip 距离分位 {fc_dp:.1f}% = |spot/flip-1| 在 15 年历史中的分位（不是命中率/可靠性）；"
+            f"basis：{fc.get('flip_distance_basis', '—')}。"
+            f"Flip 5日稳定区间 {num(fc_stab.get('range_pct'), 0):.2f}% 是 flip 自身 5 日波动范围（不是价格区间），"
+            f"{fc_stab.get('label', '—')}，n={fc_stab.get('n', '—')}。"
+        )
+    else:
+        flip_ctx_note = "Flip 距离分位/5日稳定区间：本标的未提供（仅 SPY/QQQ 有 15y oi_history），不以 0 代替。"
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1899,6 +2696,7 @@ def render_visual(
   <span class="data-note">数据质量 {esc(dq.get("market_data", "—"))} / {esc(dq.get("options_structure", "—"))} / {esc(dq.get("flow", "—"))} / {esc(dq.get("dealer_mechanism", "—"))}</span>
 </div></header>
 <main class="wrap">
+  {_state_card(snap, radar=radar, history=trail, chain_stats=chain_stats)}
   <section class="hero">
     <div class="hero-grid">
       <div>
@@ -1909,7 +2707,7 @@ def render_visual(
       <div class="chips">
         <div class="chip"><div class="cl">PRIMARY FLIP</div><div class="cv neu">{flip:.2f}</div><div class="cs">现价{"上方" if flip_dist > 0 else "下方"} {abs(flip_dist):.2f}% · {esc(fl_em_txt)} · 决策位</div></div>
         <div class="chip"><div class="cl">GAMMA</div><div class="cv">{esc(gamma)}</div><div class="cs">模型分类 · 仅标注</div></div>
-        <div class="chip"><div class="cl">GEX（存量）</div><div class="cv">{gex_m:+.0f}M</div><div class="cs">净 Gamma 暴露</div></div>
+        <div class="chip"><div class="cl">GEX（$/1点）</div><div class="cv">{gex_m:+.0f}M</div><div class="cs">净 Gamma 暴露（模型）</div></div>
       </div>
     </div>
     <div class="verdict"><div class="bar"></div><p><span class="tag">一句话</span>{verdict}</p></div>
@@ -1921,7 +2719,7 @@ def render_visual(
 
   <section class="card">
     <div class="sec-head"><div><div class="eyebrow">02 · 价格结构</div>
-    <h2>{cw_title}，下方 <span style="color:var(--amber)">{flip:.2f}</span> 是决策位</h2></div></div>
+    <h2>{cw_title}，Primary Flip <span style="color:var(--amber)">{flip:.2f}</span> 是决策位</h2></div></div>
     <p class="sec-sub">按价格等比例绘制；左侧柱为全档聚合 OI 存量（根）；距离同时给出 ExpMove 倍数（1×EM = {expmove_pct:.2f}%）。阴影为最近到期档预期波动区间。每个集中位附：全档成交 + OI加权权利金 + 近端到期权利金。</p>
     <div class="chart-scroll">{structure_svg(snap, chain_stats)}</div>
     <div class="swipe">← 左右滑动查看完整结构图 →</div>
@@ -1933,32 +2731,26 @@ def render_visual(
       <span><span class="sw" style="background:rgba(91,157,255,.25)"></span>ExpMove 区间</span>
     </div>
     {_quality_tiles(snap)}
-    <div class="note"><b>口径：</b>Put Wall 当前为“未达标”（location.put_wall = null）；图中 Put 远端参考来自 walls_v1，不构成当前 Put Wall。MaxPain {num(ctx.get("max_pain"), 0):.0f}（仅结算参考）。集中行 = 全部到期档聚合，未按到期细分。{f"远端 Call Wall {cw_strike_raw:.0f}（{cw.get('classification','—')}）距现价超过 15%，不进入主图区间。" if cw_far else ""}</div>
+    {_wall_layers(snap)}
+    <div class="note"><b>口径：</b>Put Wall 当前为“未达标”（location.put_wall = null）；图中 Put 远端参考来自 walls_v1，不构成当前 Put Wall。MaxPain {num(ctx.get("max_pain"), 0):.0f}（仅结算参考）。集中行 = 全部到期档聚合，未按到期细分。{flip_ctx_note}{f"远端 Call Wall {cw_strike_raw:.0f}（{cw.get('classification','—')}）距现价超过 15%，不进入主图区间。" if cw_far else ""}</div>
     <div class="note"><b>彩票/噪音过滤：</b>{chain_note}</div>
   </section>
 
   {_vol_panel(snap)}
 
-  <section class="card">
-    <div class="sec-head"><div><div class="eyebrow">04 · 条件路径</div>
-    <h2>只记两条确认线：{f"站上 {cw_path_val:.2f}" if cw_path_val else "上方无有效 Call Wall"} 或跌破 {flip:.2f}{"（上方为彩票/噪音，不计入有效墙位）" if cw_reasons else ""}</h2></div></div>
-    <div class="paths">
-      <div class="path"><div class="dir">IF 站上</div><div class="val up">{f"{cw_path_val:.2f}" if cw_path_val else "—"}</div>
-        <div class="desc">{cw_path_desc}</div></div>
-      <div class="path"><div class="dir">IF 跌破</div><div class="val down">{flip:.2f}</div>
-        <div class="desc">Primary Flip（决策位）→ {pw_path_desc} 距现价 {pct(flip_dist, 2)}{f"（{abs(fl_em):.1f}×EM）" if fl_em is not None else ""}。</div></div>
-    </div>
-    <div class="note"><b>判定口径：</b>以收盘 / 稳定站上为准；盘中瞬时触线只算警报，不算确认。观察线不是预测线。</div>
-  </section>
+  {_gex_section(snap, chain_stats, prev_snap)}
+
+  {_conditional_state_section(snap)}
 
   <section class="card">
     <div class="sec-head"><div><div class="eyebrow">05 · 到期时钟</div>
     <h2>{esc(claim_clock)}</h2></div></div>
-    <p class="sec-sub">ΔOI = 跨快照 OI 净变化（千张）；增/减无法拆分开仓与平仓构成，不做方向推导。</p>
+    <p class="sec-sub">ΔOI = 与上一交易日同源 OI 的差（约 1 个交易日）；增/减无法拆分开仓/平仓；volume = 当日累计成交量（快照时点）；两者窗口不同，不能直接比较 ΔOI 与 volume。</p>
     {"".join(exp_rows) if exp_rows else '<div class="muted small">无到期档数据</div>'}
     {exps_note}
-    <div class="term-head"><span class="t">ATM IV 期限结构</span><span class="t">按到期档列示</span></div>
-    <div class="chart-scroll">{iv_term_svg(exps)}</div>
+    <div class="term-head"><span class="t">ATM IV 期限结构（含 ΔIV）</span><span class="t">ΔIV = 与上一场同到期 ATM IV 差（pt）</span></div>
+    <div class="chart-scroll">{iv_term_svg(exps, prev_iv)}</div>
+    <div class="note"><b>ΔIV 口径：</b>仅同到期可比；上一场没有的到期标 N/A。0DTE IV 1D（快照字段）={num((snap.get("momentum") or {}).get("iv_momentum_1d"), 0):+.2f}pt（百分点）；0DTE 只有几小时，年化 IV 会被放大。</div>
   </section>
 
   <section class="card">
@@ -1976,8 +2768,8 @@ def render_visual(
 
   <footer>
     <p class="strong">数据来源 {esc(snap.get("data_source", "CBOE"))} · 快照时点 {esc(created.replace("T", " ")[:16])} · data_as_of {esc(snap.get("data_as_of", "—"))} · data_doc_ts {esc(str(snap.get("data_doc_ts", "—"))[:16])}</p>
-    <p>本页只重排与图形化同一份快照字段；Setup 机械检查与简报共用同一分析函数。未新增方向性结论。</p>
-    <p>失效规则：到期后该档集中位消失，结构位需按新到期档重看；ΔOI 为跨快照净变化；集中行 = 全部到期档聚合（未按到期细分）。本报告为盘前/盘后风险提醒，不构成交易建议。</p>
+    <p>本页只重排与图形化同一份快照字段；状态卡为规则化的条件性倾向（带证据等级、期限与失效条件），不构成方向性结论或交易建议。已回测否决的“负 Gamma=看跌”“Flip 穿越=方向”不使用。</p>
+    <p>失效规则：到期后该档集中位消失，结构位需按新到期档重看；ΔOI 为与上一交易日同源 OI 的差（约 1 个交易日），volume 为当日累计；集中行 = 全部到期档聚合（未按到期细分）。本报告为盘前/盘后风险提醒，不构成交易建议。</p>
   </footer>
 </main>
 </body>

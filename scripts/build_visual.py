@@ -171,6 +171,7 @@ def _load_chain_stats(data_root: Path, ticker: str, day: str, session: str = "")
         return None
     contracts: Dict[str, Dict[str, Any]] = {}
     strikes: Dict[str, Dict[str, Any]] = {}
+    gex_contracts: List[Dict[str, Any]] = []
     try:
         with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
@@ -195,11 +196,37 @@ def _load_chain_stats(data_root: Path, ticker: str, day: str, session: str = "")
                         mid = (bid + ask) / 2.0 if (bid or ask) else 0.0
                     except (TypeError, ValueError):
                         mid = 0.0
+                try:
+                    iv = float(row.get("iv") or 0)
+                except (TypeError, ValueError):
+                    iv = 0.0
+                try:
+                    gamma = float(row.get("gamma") or 0)
+                except (TypeError, ValueError):
+                    gamma = 0.0
+                try:
+                    dte_val = int(float(row.get("dte"))) if row.get("dte") not in (None, "") else None
+                except (TypeError, ValueError):
+                    dte_val = None
+                # GEX 用原始行：与快照 p3 一致（不去重、不合并 OI；IV 无效的行跳过）
+                gex_contracts.append({
+                    "exp": exp, "strike": strike, "right": right,
+                    "oi": oi, "iv": iv, "dte": dte_val,
+                })
                 ckey = f"{exp}|{strike:.4f}|{right}"
-                c = contracts.setdefault(ckey, {"oi": 0.0, "vol": 0.0, "mid": 0.0, "exp": exp, "strike": strike, "right": right})
+                c = contracts.setdefault(ckey, {
+                    "oi": 0.0, "vol": 0.0, "mid": 0.0, "exp": exp, "strike": strike,
+                    "right": right, "iv": 0.0, "gamma": 0.0, "dte": None,
+                })
                 c["oi"] += oi
                 c["vol"] += vol
                 c["mid"] = mid
+                if iv > 0:
+                    c["iv"] = iv
+                if gamma > 0:
+                    c["gamma"] = gamma
+                if dte_val is not None:
+                    c["dte"] = dte_val
                 skey = f"{strike:.4f}|{right}"
                 s = strikes.setdefault(skey, {"oi": 0.0, "vol": 0.0, "wsum": 0.0, "exps": {}})
                 s["oi"] += oi
@@ -220,7 +247,7 @@ def _load_chain_stats(data_root: Path, ticker: str, day: str, session: str = "")
         s["top_exp"] = max(exp_list, key=lambda kv: kv[1]["oi"]) if exp_list else None
         del s["exps"]
         del s["wsum"]
-    return {"path": str(path), "contracts": contracts, "strikes": strikes}
+    return {"path": str(path), "contracts": contracts, "strikes": strikes, "gex_contracts": gex_contracts}
 
 
 def _prev_close_for(data_root: Path, ticker: str, day: str) -> Optional[float]:

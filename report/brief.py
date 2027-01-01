@@ -238,26 +238,77 @@ def _nearest_above_below(spot: float, levels: List[float]) -> Tuple[Optional[flo
 
 
 def _conditional_path(snap: Dict[str, Any]) -> List[str]:
-    """⑤ 条件路径：一句话触发式，不做方向预测。"""
+    """⑤ 条件路径（状态机）：Location / Trigger / Confirmation / Invalidation。
+
+    已在 Flip 下方时，Flip 是“收复位”，不再写成“IF 跌破 Flip”。
+    """
     loc = snap.get("location") or {}
     spot = snap.get("spot")
     if spot is None:
         return ["⑤ 条件路径：现价缺失，跳过"]
+    spot = float(spot)
     flip = loc.get("flip_primary")
-    cw = loc.get("call_wall")
-    pw = loc.get("put_wall")
-    cands = [l for l in (flip, cw, pw) if l is not None]
-    if not cands:
+    flip = float(flip) if flip is not None else None
+    walls = loc.get("walls_v1") or {}
+    cw = walls.get("call") or {}
+    pw = walls.get("put") or {}
+    exps = ((snap.get("forward") or {}).get("expirations") or [])
+    e0 = exps[0] if exps else {}
+    e0cw = e0.get("call_wall") or {}
+    e0pw = e0.get("put_wall") or {}
+    levels: List[Tuple[float, str, str]] = []
+
+    def add(price: Any, name: str, layer: str) -> None:
+        try:
+            p = float(price)
+        except (TypeError, ValueError):
+            return
+        if p > 0:
+            levels.append((p, name, layer))
+
+    if flip is not None:
+        add(flip, "Primary Flip", "决策位")
+    if cw.get("strike"):
+        add(cw.get("strike"), "全档 Call Wall（聚合）", str(cw.get("classification") or "REMOTE"))
+    if pw.get("strike"):
+        add(pw.get("strike"), "全档 Put Wall（聚合）", str(pw.get("classification") or "REMOTE"))
+    if e0cw.get("strike"):
+        add(e0cw.get("strike"), f"{str(e0.get('expiration', ''))[5:]} Call Wall", str(e0cw.get("class") or "—"))
+    if e0pw.get("strike"):
+        add(e0pw.get("strike"), f"{str(e0.get('expiration', ''))[5:]} Put Wall", str(e0pw.get("class") or "—"))
+    if not levels:
         return ["⑤ 条件路径：结构位缺失，跳过"]
-    above, below = _nearest_above_below(float(spot), [float(l) for l in cands])
-    lines = ["⑤ CONDITIONAL PATH"]
-    if above is not None:
-        name = "Primary Flip" if flip is not None and abs(float(flip) - above) < 1e-9 else "上方结构位"
-        lines.append(f"IF 站上 {above:.2f}（{name}）→ 上方观察 {_fmt(cw, 0)} Call Wall / 更高集中位。")
-    if below is not None:
-        name = "Primary Flip" if flip is not None and abs(float(flip) - below) < 1e-9 else "下方结构位"
-        lines.append(f"IF 跌破 {below:.2f}（{name}）→ 下方观察 {_fmt(pw, 0)} Put Wall / 更低集中位。")
-    lines.append("判定口径：以收盘/稳定站上为准；盘中瞬时触线只算警报，不算确认。")
+    above = sorted([x for x in levels if x[0] > spot])
+    below = sorted([x for x in levels if x[0] < spot], reverse=True)
+    lines = ["⑤ CONDITIONAL PATH（状态机）"]
+    if flip is not None:
+        side = "下方" if spot < flip else "上方"
+        dist = (spot / flip - 1.0) * 100.0
+        lines.append(f"当前：{spot:.2f} 位于 Primary Flip {flip:.2f} {side}（{dist:+.2f}%），盘中状态，待收盘确认。")
+    if below:
+        p, name, layer = below[0]
+        is_flip = flip is not None and abs(p - flip) < 1e-6
+        detail = "Primary Flip，跌回位" if is_flip else f"{name}，{layer}"
+        lines.append(
+            f"下行第一触发：跌破 {p:.2f}（{detail}，距 {((p / spot - 1) * 100):+.2f}%）"
+            "→ 收盘跌破才确认；站回失效。"
+        )
+    if above:
+        p, name, layer = above[0]
+        is_flip = flip is not None and abs(p - flip) < 1e-6
+        detail = "Primary Flip，收复位" if is_flip else f"{name}，{layer}"
+        lines.append(
+            f"上行第一触发：站上 {p:.2f}（{detail}，距 {((p / spot - 1) * 100):+.2f}%）"
+            "→ 收盘站稳才确认；跌回失效。"
+        )
+    if cw.get("strike"):
+        cp = float(cw.get("strike"))
+        if cp > spot and cp / spot - 1.0 > 0.15:
+            lines.append(
+                f"远端：{cp:.0f} 全档 Call Wall（{cw.get('classification', 'REMOTE')}）距现价 "
+                f"{((cp / spot - 1) * 100):+.1f}%，只作远端参考，不是近期触发。"
+            )
+    lines.append("判定口径：以收盘/稳定站上为准；盘中瞬时触线只算警报，不算确认。观察线不是预测线。")
     return lines
 
 

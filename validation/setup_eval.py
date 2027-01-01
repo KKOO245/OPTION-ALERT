@@ -260,9 +260,31 @@ def setup_validation_card(
     eval_rows = [r for r in rows if r["outcome"] in ("CONFIRMED", "REJECTED")]
     anchors = [(r["ticker"], r["anchor"]) for r in eval_rows]
     hits: Dict[str, List[Tuple[str, bool]]] = {}
+    closes_by_t: Dict[str, List[Dict[str, Any]]] = {}
     for t in sorted({t for t, _ in anchors}):
         c = closes_for_ticker(data_root, t)
+        closes_by_t[t] = c
         hits[t] = daily_hit_rows(c, metric, direction, threshold, horizon, rv_rows_from_closes(c)) if c else []
+    # 路径统计：MFE/MAE（收盘口径，anchor→horizon）；成本后期望需要成本参数，未接入。
+    mfes: List[float] = []
+    maes: List[float] = []
+    for t, anchor in anchors:
+        c = closes_by_t.get(t) or []
+        idx = {str(r.get("date") or "")[:10]: i for i, r in enumerate(c)}
+        i = idx.get(str(anchor)[:10])
+        if i is None or i + horizon >= len(c):
+            continue
+        try:
+            entry = float(c[i]["close"])
+            seg = [float(x["close"]) for x in c[i:i + horizon + 1]]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if entry <= 0 or not seg:
+            continue
+        mfes.append(max(seg) / entry - 1.0)
+        maes.append(min(seg) / entry - 1.0)
+    mfe_avg = (sum(mfes) / len(mfes)) if mfes else None
+    mae_avg = (sum(maes) / len(maes)) if maes else None
     base = matched_base_rate(anchors, hits, by_month=True)
     cluster = weekly_cluster_ci(eval_rows)
     ci = cluster.get("ci") or summ.get("ci")
@@ -279,8 +301,11 @@ def setup_validation_card(
         evidence = "观察级：低于基率（不可作为信号）"
     else:
         evidence = "观察级：与基率不可区分（不可作为信号）"
+    span_start = min((a for _, a in anchors), default=None)
+    span_end = max((a for _, a in anchors), default=None)
     return {
         "n": summ["n"],
+        "n_eval": len(eval_rows),
         "confirmed": summ["confirmed"],
         "rejected": summ["rejected"],
         "rate": summ["rate"],
@@ -292,4 +317,18 @@ def setup_validation_card(
         "lift_pp": (summ["rate"] - base_rate) * 100.0
         if (summ["rate"] is not None and base_rate is not None) else None,
         "evidence": evidence,
+        "metric": metric,
+        "direction": direction,
+        "threshold": threshold,
+        "horizon": horizon,
+        "horizon_label": f"{horizon}D",
+        "hit_definition": f"{metric} {direction} {threshold}（{horizon}D）",
+        "span_start": span_start,
+        "span_end": span_end,
+        "independent_events": cluster.get("clusters"),
+        "mfe": mfe_avg,
+        "mae": mae_avg,
+        "mfe_mae_n": len(mfes),
+        "expectancy_after_cost": None,
+        "expectancy_note": "成本参数未定义，未接入；MFE/MAE 为收盘口径均值",
     }
