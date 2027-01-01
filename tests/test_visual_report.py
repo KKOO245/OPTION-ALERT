@@ -227,3 +227,71 @@ def test_no_chain_stats_shows_na():
     html = render_visual(snap, ticker="SPY", history=[snap], radar=None, chain_stats=None)
     assert "无链快照可读" in html
 
+
+def test_state_narrative_in_state_card():
+    import re
+    from report.visual import _state_narrative
+    snap = _snap()
+    html = render_visual(snap, ticker="SPY", history=[snap], radar=None)
+    assert "state-story" in html and "解读 · 规则合成" in html
+    assert "IV Rank" in html and "结构上" in html
+    narr = _state_narrative(snap)
+    assert narr["tone"] in ("warn", "watch", "calm")
+    assert "方向倾向" in narr["text"]
+    # 解读段是解释性文字，正文不出现数字（数字留给五问行）
+    assert not re.search(r"\d", narr["text"]), narr["text"]
+
+
+def test_state_narrative_warn_when_vol_signals_align():
+    from report.visual import _state_narrative
+    snap = _snap()
+    snap["regime"].update({"trend": "DOWN", "gamma": "NEGATIVE", "age": 1, "transition": "SWITCH"})
+    snap["momentum"].update({
+        "iv_momentum_1d": 3.2, "atm_iv": 0.301, "iv_rank": 82.0, "skew": 3.4,
+        "skew_momentum": 1.8, "term_ratio": 1.42, "term_structure_momentum": -0.12,
+        "price_momentum": -0.012,
+    })
+    snap["confirmation"].update({"price_break": True, "iv_surge": True, "skew_surge": True})
+    snap["location"]["flip_primary"] = 740.0
+    snap["zero_dte"]["expected_move_pct"] = 1.6
+    snap["forward"]["expirations"][0].update({"expmove_pct": 3.2, "dte": 1, "atm_iv": 0.30})
+    narr = _state_narrative(snap)
+    assert narr["tone"] == "warn", narr
+    for key in ("波动率定价正在升温", "值得警惕的波动率环境", "价格破位", "Skew", "期限比", "方向倾向中性偏 bear"):
+        assert key in narr["text"], key
+
+
+def test_state_narrative_evening_has_no_0dte_and_flags_roll():
+    """晚报快照没有 zero_dte：解读不能冒充 0DTE，且要承认换月对环比读数的干扰。"""
+    from report.visual import _state_narrative, _vol_metrics
+    cur = _snap()
+    cur["session"] = "evening"
+    cur["zero_dte"] = None
+    cur["momentum"].update({
+        "iv_momentum_1d": -2.1, "atm_iv": 0.094, "iv_rank": 19.0, "skew_momentum": -0.3,
+        "term_ratio": 1.56, "term_structure_momentum": 0.45, "price_momentum": -0.006,
+    })
+    cur["confirmation"]["price_break"] = False
+    cur["p3"]["iv_rv"].update({"ratio_5d": 1.227, "ratio_20d": 0.426})
+    cur["forward"]["expirations"][0].update({"expiration": "2027-01-04", "dte": 4, "expmove_pct": 0.8, "atm_iv": 0.094})
+    prev = _snap()  # 上一场（晨报）首档是当日 0DTE
+    prev["zero_dte"]["expiration"] = "2026-12-31"
+    narr = _state_narrative(cur, history=[prev, cur])
+    mt = _vol_metrics(cur)
+    assert mt["has_0dte"] is False and mt["label0"].startswith("下一档")
+    assert "0DTE" not in narr["text"], narr["text"]
+    assert "换" in narr["text"] and ("到期" in narr["text"] or "换月" in narr["text"])
+    assert "值得警惕" not in narr["text"] or narr["tone"] == "warn"
+    # 同期限比较用 ratio_5d/ratio_20d（1.227 → 略高于；0.426 → 明显低于）
+    assert "过去二十日" in narr["text"]
+    # 此前误写的“短端贵、远端不贵”不应再出现
+    assert "短端贵" not in narr["text"] and "远端不贵" not in narr["text"]
+
+
+def test_state_narrative_event_window_caveat():
+    from report.visual import _state_narrative
+    snap = _snap()
+    snap["p3"]["event_flag"] = {"flags": ["FOMC"], "window_days": 5}
+    narr = _state_narrative(snap)
+    assert "不可直接比较" in narr["text"]
+

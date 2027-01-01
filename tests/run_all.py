@@ -30,6 +30,7 @@ MODULES = [
     "test_episode_clustering",
     "test_targets",
     "test_snapshot_builder",
+    "test_storage_dates",
     "test_price_series",
     "test_reminders",
     "test_calendars",

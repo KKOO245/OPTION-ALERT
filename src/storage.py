@@ -10,8 +10,11 @@
 import datetime
 import json
 import os
+from zoneinfo import ZoneInfo
 
 import pandas as pd
+
+TORONTO_TZ = ZoneInfo("America/Toronto")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY_DIR = os.path.join(BASE_DIR, "data", "history")
@@ -31,7 +34,13 @@ ANALYTICS_COLUMNS = [
 
 
 def _today():
-    return datetime.date.today().isoformat()
+    """多伦多“今天”（交易日口径）。
+
+    GitHub Actions runner 是 UTC：晚间 21:00 ET 运行时已是次日 02:00 UTC，
+    直接用 date.today() 会把晚报行记成次日日期，与快照 created_at（ET）错位一天，
+    导致 snapshot_builder 选错“上一场”做环比。统一改用 America/Toronto。
+    """
+    return datetime.datetime.now(TORONTO_TZ).date().isoformat()
 
 
 # ---------- 最近快照（OI 日环比） ----------
@@ -269,20 +278,23 @@ def append_chain_history(ticker, contracts, date=None, data_source=None, session
 
 
 # ---------- 每日紧凑指标（长期积累） ----------
-def append_analytics(ticker, session, source, metrics):
+def append_analytics(ticker, session, source, metrics, date=None):
+    """追加当日紧凑指标。date 应传交易时段所属的 ET 日期（如调用方的 today_str）；
+    不传则退回多伦多“今天”。"""
+    d = str(date)[:10] if date else _today()
     os.makedirs(ANALYTICS_DIR, exist_ok=True)
     path = os.path.join(ANALYTICS_DIR, f"{ticker}.csv")
     # 同一天同一个时段只追加一次，防止重试/重复测试产生重复行
     if os.path.exists(path) and os.path.getsize(path) > 0:
         try:
             existing = pd.read_csv(path)
-            if ((existing["date"] == _today()) & (existing["session"] == session)).any():
-                print(f"[跳过] {ticker} {_today()} {session} 指标已存在，不重复追加。")
+            if ((existing["date"] == d) & (existing["session"] == session)).any():
+                print(f"[跳过] {ticker} {d} {session} 指标已存在，不重复追加。")
                 return
         except Exception:
             pass
     row = {k: metrics.get(k) for k in ANALYTICS_COLUMNS}
-    row["date"] = _today()
+    row["date"] = d
     row["session"] = session
     row["source"] = source
     for k in ("oi_concentration", "top_unusual", "top_surge"):

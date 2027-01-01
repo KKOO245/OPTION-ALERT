@@ -610,9 +610,9 @@ def main():
             rank = metrics_mod.iv_rank(m.get("atm_iv_near"), history)
             morning_iv = None
             if is_afternoon:
-                morning_iv = storage.load_session_value(ticker, "早报", "atm_iv_near")
+                morning_iv = storage.load_session_value(ticker, "早报", "atm_iv_near", date=today_str)
 
-            storage.append_analytics(ticker, session_name, source, m)
+            storage.append_analytics(ticker, session_name, source, m, date=today_str)
             if is_afternoon:
                 # 基线写入：同一交易日只认第一次（写入闸门在 storage 层），
                 # 简报的"刷新快照"步骤以 BASELINE_READONLY=true 跑，完全不写基线。

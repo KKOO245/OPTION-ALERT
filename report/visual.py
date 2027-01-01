@@ -736,30 +736,43 @@ def _short_level(l: Dict[str, Any], spot: float) -> str:
 
 
 def _vol_metrics(snap: Dict[str, Any]) -> Dict[str, Any]:
+    """期限/定价口径统一入口。
+
+    晚报快照没有 zero_dte（当日 0DTE 已到期）：此时“首档”是下一档到期（e0），
+    label0 必须叫“下一档”，不能再冒充 0DTE；ratio0 也改用 RV5 折算到同一 dte 的
+    同期限实际波动（rv5ref），不能拿多日 1σ 去除以单日 RV5 日均。
+    """
     z = snap.get("zero_dte") or {}
     exps = ((snap.get("forward") or {}).get("expirations") or [])
     e0 = exps[0] if exps else {}
     last = exps[-1] if exps else {}
     ir = (snap.get("p3") or {}).get("iv_rv") or {}
-    mom = snap.get("momentum") or {}
     ctx = snap.get("context") or {}
-    iv0 = num(z.get("atm_iv"))
-    if iv0 is None:
-        iv0 = num(mom.get("atm_iv"))
-    em0 = num(z.get("expected_move_pct"))
-    if em0 is None:
-        em0 = num(mom.get("expected_move_pct"))
+    e0_exp = str(e0.get("expiration") or "")[5:10] or "下一档"
+    last_exp = str(last.get("expiration") or "")[5:10] or "末档"
+    has_0dte = bool(z) and (num(z.get("atm_iv")) is not None or num(z.get("expected_move_pct")) is not None)
     iv1 = num(e0.get("atm_iv"))
     em1 = num(e0.get("expmove_pct"))
     dte1 = num(e0.get("dte"))
     ivl = num(last.get("atm_iv"))
     rv5 = num(ir.get("rv_5d"))
     rv20 = num(ir.get("rv_20d"))
-    sigma0 = (em0 / 0.8) if em0 else ((iv0 * 100.0 * math.sqrt(1.0 / 365.0)) if iv0 else None)
+    if has_0dte:
+        iv0 = num(z.get("atm_iv"))
+        em0 = num(z.get("expected_move_pct"))
+        label0 = "0DTE"
+        sigma0 = (em0 / 0.8) if em0 else ((iv0 * 100.0 * math.sqrt(1.0 / 365.0)) if iv0 else None)
+    else:
+        iv0 = iv1
+        em0 = em1
+        label0 = f"下一档 {e0_exp}"
+        sigma0 = (em0 / 0.8) if em0 else ((iv0 * 100.0 * math.sqrt(dte1 / 365.0)) if (iv0 and dte1) else None)
     rv5d = (rv5 * 100.0 / math.sqrt(252.0)) if rv5 else None
+    rv5same = (rv5 * 100.0 * math.sqrt(dte1 / 365.0)) if (rv5 and dte1) else None
+    rv5ref = rv5d if has_0dte else rv5same
     sigma1 = (em1 / 0.8) if em1 else ((iv1 * 100.0 * math.sqrt(dte1 / 365.0)) if (iv1 and dte1) else None)
     rv20same = (rv20 * 100.0 * math.sqrt(dte1 / 365.0)) if (rv20 and dte1) else None
-    ratio0 = (sigma0 / rv5d) if (sigma0 and rv5d) else None
+    ratio0 = (sigma0 / rv5ref) if (sigma0 and rv5ref) else None
     ratio1 = (sigma1 / rv20same) if (sigma1 and rv20same) else None
     shape = "unknown"
     if iv0 and iv1 and ivl:
@@ -774,9 +787,9 @@ def _vol_metrics(snap: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "iv0": iv0, "em0": em0, "sigma0": sigma0, "iv1": iv1, "em1": em1, "dte1": dte1,
         "ivl": ivl, "sigma1": sigma1, "rv5": rv5, "rv20": rv20, "rv5d": rv5d,
+        "rv5same": rv5same, "rv5ref": rv5ref, "has_0dte": has_0dte, "label0": label0,
         "rv20same": rv20same, "ratio0": ratio0, "ratio1": ratio1, "shape": shape,
-        "e0_exp": str(e0.get("expiration") or "")[5:10] or "下一档",
-        "last_exp": str(last.get("expiration") or "")[5:10] or "末档",
+        "e0_exp": e0_exp, "last_exp": last_exp,
         "vix": num(ctx.get("vix")),
         "r5ratio": num(ir.get("ratio_5d")), "r20ratio": num(ir.get("ratio_20d")),
     }
@@ -851,21 +864,32 @@ def _state_vol(snap: Dict[str, Any]) -> Dict[str, Any]:
     else:
         head = "混合/平坦"
     parts = []
-    if iv0 is not None and iv1 is not None and ivl is not None:
-        parts.append(f"0DTE {iv0 * 100:.1f}% → {m['e0_exp']} {iv1 * 100:.1f}% → {m['last_exp']} {ivl * 100:.1f}%")
-    if m["em0"] and m["sigma0"] and m["rv5d"]:
-        parts.append(f"0DTE 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 日均 {m['rv5d']:.2f}% → {m['ratio0']:.1f}×")
+    if m["has_0dte"]:
+        if iv0 is not None and iv1 is not None and ivl is not None:
+            parts.append(f"0DTE {iv0 * 100:.1f}% → {m['e0_exp']} {iv1 * 100:.1f}% → {m['last_exp']} {ivl * 100:.1f}%")
+    else:
+        seg = []
+        if iv1 is not None:
+            seg.append(f"{m['e0_exp']} {iv1 * 100:.1f}%")
+        if ivl is not None:
+            seg.append(f"{m['last_exp']} {ivl * 100:.1f}%")
+        parts.append("晚报当日 0DTE 已到期，无 0DTE 数据；下一档起 " + " → ".join(seg))
+    if m["em0"] and m["sigma0"] and m["rv5ref"]:
+        if m["has_0dte"]:
+            parts.append(f"0DTE 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 日均 {m['rv5d']:.2f}% → {m['ratio0']:.1f}×")
+        else:
+            parts.append(f"下一档 {m['e0_exp']} 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 同期限折算 {m['rv5ref']:.2f}% → {m['ratio0']:.1f}×")
     if m["em1"] and m["sigma1"] and m["rv20same"]:
         parts.append(f"{m['e0_exp']} 跨式 ±{m['em1']:.2f}%（1σ≈{m['sigma1']:.2f}%）vs RV20 同期 {m['rv20same']:.2f}% → {m['ratio1']:.1f}×")
     if m["r5ratio"]:
-        parts.append(f"年化 IV/RV5 {m['r5ratio']:.2f}× 是年化口径，不是同期限溢价")
+        parts.append(f"年化 IV/RV5 {m['r5ratio']:.2f}×、IV/RV20 {m['r20ratio']:.2f}×（年化口径，不是同期限溢价）" if m["r20ratio"] else f"年化 IV/RV5 {m['r5ratio']:.2f}× 是年化口径，不是同期限溢价")
     if m["vix"]:
         parts.append(f"VIX {m['vix']:.2f}（30天，市场级）")
     detail = "；".join(parts) + "。"
     inv = []
     if iv1 is not None:
         inv.append(f"下一档 {m['e0_exp']} ATM IV 升破 {iv1 * 100 + 2:.1f}%（+2pt）→ 下一档低定价被推翻")
-    if iv0 is not None:
+    if m["has_0dte"] and iv0 is not None:
         inv.append(f"0DTE IV 回落至 {iv0 * 100 - 5:.1f}% 下方 → 今日事件溢价消退")
     return {"headline": head, "strength": "期限分化", "horizon": "当日 / 下一档 / 1–2 周",
             "detail": detail, "invalidation": "；".join(inv) or "期限结构数据不足。",
@@ -891,17 +915,24 @@ def _state_pricing(snap: Dict[str, Any]) -> Dict[str, Any]:
         v1 = "不贵/偏低"
     else:
         v1 = "中性"
-    head = f"0DTE {v0}；{m['e0_exp']} {v1}"
+    if m["has_0dte"]:
+        head = f"0DTE {v0}；{m['e0_exp']} {v1}"
+    else:
+        head = f"近月 {m['e0_exp']} 对 5 日实际波动 {v0}；对 20 日 {v1}"
     parts = []
-    if m["em0"] and m["sigma0"] and m["rv5d"]:
-        parts.append(f"0DTE 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 日均 {m['rv5d']:.2f}% → {r0:.1f}×")
+    if m["em0"] and m["sigma0"] and m["rv5ref"]:
+        if m["has_0dte"]:
+            parts.append(f"0DTE 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 日均 {m['rv5d']:.2f}% → {r0:.1f}×")
+        else:
+            parts.append(f"下一档 {m['e0_exp']} 跨式 ±{m['em0']:.2f}%（1σ≈{m['sigma0']:.2f}%）vs RV5 同期限折算 {m['rv5ref']:.2f}% → {r0:.1f}×（晚报无 0DTE，首档为下一档）")
     if m["em1"] and m["sigma1"] and m["rv20same"]:
         parts.append(f"{m['e0_exp']} 跨式 ±{m['em1']:.2f}%（1σ≈{m['sigma1']:.2f}%）vs RV20 同期 {m['rv20same']:.2f}% → {r1:.1f}×")
     if m["r5ratio"] or m["r20ratio"]:
         parts.append(f"年化 IV/RV5 {m['r5ratio']:.2f}×、IV/RV20 {m['r20ratio']:.2f}× 不能直接当同期限溢价")
     detail = "；".join(parts) + "。RV20 是滚动窗口，可能含尖峰；“偏低”≠该买。"
+    inv_p = "0DTE IV 回落或下一档 IV 上修 → 重算；RV20 窗口变化 → 重算" if m["has_0dte"] else "近月 IV 上修/回落或 RV 窗口变化 → 重算"
     return {"headline": head, "short": v0, "strength": "中", "horizon": "分期限",
-            "detail": detail, "invalidation": "0DTE IV 回落或下一档 IV 上修 → 重算；RV20 窗口变化 → 重算",
+            "detail": detail, "invalidation": inv_p,
             "evidence": "B", "grade": "b"}
 
 
@@ -949,6 +980,244 @@ def _state_trade(snap: Dict[str, Any], radar: Optional[Dict[str, Any]],
             "evidence": "规则", "grade": "ref"}
 
 
+# 解读段阈值：候选参数（state_narrative_v1），未回测冻结；只在正文做“定性分档”，数字留给五问行。
+_NARR_T = {
+    "iv_chg_pp": 1.0,        # 近月 ATM IV 环比多少“波动点”算升温/降温
+    "iv_chg_big_pp": 5.0,    # 大幅升温/降温
+    "r5_high": 1.15,         # IV/RV5 高于此 → 短期偏贵
+    "r5_very_high": 1.5,     # 明显偏贵
+    "r5_low": 0.85,          # 低于此 → 短期偏低
+    "r20_high": 1.15,        # IV/RV20 高于此 → 中期偏贵
+    "r20_low": 0.85,         # 低于此 → 中期偏低
+    "r20_very_low": 0.65,    # 明显偏低
+    "skew_pp": 0.5,          # Skew 日变化（波动点）
+    "skew_big_pp": 2.0,
+    "term_steep": 1.15,      # 期限比（远月/近月）
+    "term_inverted": 0.9,
+    "term_chg": 0.05,        # 期限比日变化
+    "rank_low": 25.0,        # IV Rank 分位
+    "rank_high": 75.0,
+}
+
+
+def _near_contract(snap: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """当前“首档”合约：有 0DTE 取 0DTE，否则取下一档 forward 到期。"""
+    z = snap.get("zero_dte") or {}
+    exps = ((snap.get("forward") or {}).get("expirations") or [])
+    e0 = exps[0] if exps else {}
+    if z and z.get("expiration"):
+        return {"is_0dte": True, "exp": str(z.get("expiration"))[:10], "dte": 0}
+    if e0.get("expiration"):
+        return {"is_0dte": False, "exp": str(e0.get("expiration"))[:10], "dte": num(e0.get("dte"))}
+    return None
+
+
+def _state_narrative(snap: Dict[str, Any], radar: Optional[Dict[str, Any]] = None,
+                     direction: Optional[Dict[str, Any]] = None,
+                     history: Optional[List[Dict[str, Any]]] = None) -> Dict[str, str]:
+    """状态卡解读段：把当日快照合成为解释性叙述（正文不出现数字，数字留给五问行）。
+
+    纪律：
+      - 只做定性判断 + 因果解释；每个判断都能回溯到快照字段，缺字段就省略该句；
+      - 晚报没有 zero_dte：首档是下一档到期，不能冒充 0DTE，也不能把多日 1σ 去比单日 RV5；
+      - 近月合约换了到期（换月）时，环比读数混着换月/事件溢价退潮，不作“定价升温/降温”的定论；
+      - “期权偏贵”只当定价背景，不进“警惕”计数；“警惕”只由风险信号（IV 升温、Skew 上行、
+        期限比回落、价格破位）共振决定；方向沿用状态卡的条件性倾向。
+    返回 {"text", "tone"}，tone ∈ warn/watch/calm。
+    """
+    T = _NARR_T
+    m = _vol_metrics(snap)
+    mom = snap.get("momentum") or {}
+    conf = snap.get("confirmation") or {}
+    reg = snap.get("regime") or {}
+    loc = snap.get("location") or {}
+    p3 = snap.get("p3") or {}
+    d = direction or _state_direction(snap, radar)
+    parts: List[str] = []
+
+    trend = str(reg.get("trend") or "").upper()
+    age = num(reg.get("age"))
+    trans = str(reg.get("transition") or "").upper()
+    spot = num(snap.get("spot"))
+    flip = num(loc.get("flip_primary"))
+    gamma = str(reg.get("gamma") or "").upper()
+    skew_pp = num(mom.get("skew_momentum"))
+    term_ratio = num(mom.get("term_ratio"))
+    term_chg = num(mom.get("term_structure_momentum"))
+    price_mom = num(mom.get("price_momentum"))
+    price_break = conf.get("price_break")
+    iv_chg = num(mom.get("iv_momentum_1d"))
+    rank = num(mom.get("iv_rank"))
+    if rank is not None and rank <= 1.0:
+        rank *= 100.0
+
+    # ---- 换月判定：当前首档合约 vs 上一场首档合约 ----
+    cur_near = _near_contract(snap)
+    prev_near = None
+    if history:
+        prev_snap = history[-2] if (len(history) >= 2 and history[-1] is snap) else history[-1]
+        if prev_snap is not snap:
+            prev_near = _near_contract(prev_snap)
+    roll = bool(cur_near and prev_near and cur_near["exp"] != prev_near["exp"])
+    near_word = "0DTE" if (cur_near and cur_near["is_0dte"]) else "近月"
+
+    # ---- 1) 波动率定价：在说什么温度？是不是换月造成的假象？ ----
+    s1 = ""
+    if iv_chg is not None and roll:
+        if iv_chg <= -T["iv_chg_pp"]:
+            s1 = f"波动率定价读数在回落，但{near_word}合约刚换了到期、当日事件溢价也在退潮，这更像换月造成的读数变化，不能直接当作定价转冷"
+        elif iv_chg >= T["iv_chg_pp"]:
+            s1 = f"波动率定价读数在升温，但{near_word}合约刚换了到期，升幅里混着换月因素，还不能当作真正的定价升温"
+        else:
+            s1 = f"{near_word}合约刚换了到期，ATM IV 读数变化不大，谈不上升温或降温"
+    elif iv_chg is not None:
+        if iv_chg >= T["iv_chg_big_pp"]:
+            s1 = f"波动率定价正在明显升温，{near_word} ATM IV 环比大幅抬升"
+        elif iv_chg >= T["iv_chg_pp"]:
+            s1 = f"波动率定价正在升温，{near_word} ATM IV 环比抬升"
+        elif iv_chg <= -T["iv_chg_big_pp"]:
+            s1 = f"波动率定价正在明显降温，{near_word} ATM IV 环比大幅回落"
+        elif iv_chg <= -T["iv_chg_pp"]:
+            s1 = f"波动率定价正在降温，{near_word} ATM IV 环比回落"
+        else:
+            s1 = f"波动率定价基本走平，{near_word} ATM IV 环比变化不大"
+    if rank is not None:
+        rk = "处于自身历史的偏低分位" if rank <= T["rank_low"] else ("处于自身历史的高位" if rank >= T["rank_high"] else "处于自身历史的中位")
+        s1 = f"{s1}，IV Rank {rk}" if s1 else f"IV Rank {rk}"
+    if s1:
+        parts.append(s1 + "。")
+
+    # ---- 2) 隐含 vs 实际：贵不贵，是短期贵还是中期贵？ ----
+    r5 = m["r5ratio"]
+    r20 = m["r20ratio"]
+    if r5 is not None and r20 is not None:
+        c5 = "vh" if r5 >= T["r5_very_high"] else ("h" if r5 >= T["r5_high"] else ("l" if r5 < T["r5_low"] else "m"))
+        c20 = "h" if r20 >= T["r20_high"] else ("l" if r20 <= T["r20_low"] else "m")
+        a5 = "明显高于" if c5 == "vh" else "略高于"
+        a5low_adj = "明显偏低" if (c5 == "l" and r5 <= T["r20_very_low"]) else "偏低"
+        a5low_v = "明显低于" if a5low_adj == "明显偏低" else "低于"
+        a20low_adj = "明显偏低" if r20 <= T["r20_very_low"] else "偏低"
+        a20low_v = "明显低于" if a20low_adj == "明显偏低" else "低于"
+        lead = "把隐含波动和实际波动放在一起看："
+        if c5 in ("vh", "h") and c20 == "l":
+            s2 = f"{lead}近月期权定价{a5}最近五个交易日的实际波动，却{a20low_v}过去二十日的实际波动——近期行情平静压低了短期实际波动，而二十日窗口里还含着更早的高波动，贵的只是短期，中期定价并不高"
+        elif c5 in ("vh", "h") and c20 == "h":
+            s2 = f"{lead}无论对最近五个交易日还是过去二十日的实际波动，期权定价都明显偏高" + ("，期权整体不便宜" if c5 == "vh" else "，期权整体略偏贵")
+        elif c5 in ("vh", "h") and c20 == "m":
+            s2 = f"{lead}近月期权{a5}最近五个交易日的实际波动，与过去二十日的实际波动大致相称——短期偏贵，中期不算高"
+        elif c5 == "m" and c20 == "l":
+            s2 = f"{lead}近月期权与最近五个交易日的实际波动大致相称，相对过去二十日反而{a20low_adj}——二十日窗口含更早的高波动，中期定价并不高"
+        elif c5 == "m" and c20 == "h":
+            s2 = f"{lead}近月期权与最近五个交易日的实际波动大致相称，但相对过去二十日的实际波动偏高——中期定价反而比短期更贵"
+        elif c5 == "m" and c20 == "m":
+            s2 = f"{lead}近月期权与最近五个交易日、过去二十日的实际波动都大致相称，定价不贵也不便宜"
+        elif c5 == "l" and c20 == "l":
+            s2 = f"{lead}期权定价相对最近五日和过去二十日的实际波动都{a5low_adj}，整体偏便宜（偏低不等于该买）"
+        elif c5 == "l" and c20 == "h":
+            s2 = f"{lead}短期定价不算贵，但相对过去二十日的实际波动偏高——中期定价比短期更贵"
+        else:  # l + m
+            s2 = f"{lead}近月期权相对最近五个交易日的实际波动{a5low_adj}，与过去二十日大致相称——短期不算贵"
+        parts.append(s2 + "。")
+    else:
+        parts.append("实际波动数据不足，暂不做隐含与实际的贵贱对比。")
+
+    ev = p3.get("event_flag") or {}
+    ev_flags = [f for f in (ev.get("flags") or []) if str(f).upper() != "CLEAN"]
+    if ev_flags:
+        parts.append("需要提醒的是，未来数日窗口内有宏观或财报事件，隐含与实际波动本就不可直接比较，上面的对比只作描述。")
+
+    # ---- 3) 结构：Skew / 期限比 / 价格 / 趋势 / 位置 / Gamma ----
+    bits: List[str] = []
+    if skew_pp is not None:
+        if skew_pp >= T["skew_big_pp"]:
+            bits.append("Skew 明显上升，下行保护的需求在抬头")
+        elif skew_pp >= T["skew_pp"]:
+            bits.append("Skew 小幅上升，Put 保护开始变贵")
+        elif skew_pp > -T["skew_pp"]:
+            bits.append("Skew 基本持平，保护溢价没有抬头")
+        elif skew_pp > -T["skew_big_pp"]:
+            bits.append("Skew 小幅回落，保护溢价略降")
+        else:
+            bits.append("Skew 明显回落，保护溢价快速消退")
+    if term_ratio is not None:
+        lv = "期限结构倒挂，近月贵于远月" if term_ratio < T["term_inverted"] else ("期限结构偏陡，远月定价高于近月" if term_ratio > T["term_steep"] else "期限结构平缓")
+        if roll:
+            bits.append(f"{lv}（近月刚换月，较前值的变化先不作解读）")
+        elif term_chg is not None:
+            ch = "较前值继续走陡" if term_chg >= T["term_chg"] else ("较前值回落" if term_chg <= -T["term_chg"] else "较前值基本持平")
+            bits.append(f"{lv}，{ch}")
+        else:
+            bits.append(lv)
+    price_bit = ""
+    if price_mom is not None:
+        price_bit = "价格今日收涨" if price_mom >= 0 else "价格今日收跌"
+    if spot and flip:
+        side = "压在 Primary Flip 下方" if spot < flip else "站在 Primary Flip 上方"
+        price_bit = f"{price_bit}、{side}" if price_bit else f"现价{side}"
+    if price_break is True:
+        price_bit += ("，并" + ("跌破" if (price_mom is not None and price_mom < 0) else "升破") + "关键位完成破位确认") if price_bit else "价格完成破位确认"
+    elif price_break is False:
+        price_bit += "，但尚未触发破位确认" if price_bit else "价格尚未触发破位确认"
+    if price_bit:
+        bits.append(price_bit)
+    if trend == "DOWN":
+        bits.append("趋势刚转为下行" if (trans == "SWITCH" or (age is not None and age <= 1)) else "趋势延续下行")
+    elif trend == "UP":
+        bits.append("趋势刚转为上行" if (trans == "SWITCH" or (age is not None and age <= 1)) else "趋势延续上行")
+    elif trend == "RANGE":
+        bits.append("趋势仍在震荡，没有方向性优势")
+    if gamma == "NEGATIVE":
+        bits.append("负 Gamma 只会放大双向波动，不构成方向依据")
+    if bits:
+        parts.append("结构上，" + "；".join(bits) + "。")
+
+    # ---- 4) 综合：条件性方向 + 波动环境定性（风险信号计数，偏贵不算风险） ----
+    validated = _validated_setup(radar)
+    risks: List[str] = []
+    if iv_chg is not None and iv_chg >= T["iv_chg_pp"] and not roll:
+        risks.append("近月 IV 升温")
+    if skew_pp is not None and skew_pp >= T["skew_pp"]:
+        risks.append("Skew 上行")
+    if term_chg is not None and term_chg <= -T["term_chg"] and not roll:
+        risks.append("期限比回落")
+    if price_break is True:
+        risks.append("价格破位")
+    n_risk = len(risks)
+    if n_risk >= 2:
+        env = f"波动率端「{'、'.join(risks)}」已形成共振，构成一个值得警惕的波动率环境"
+        tone = "warn"
+    elif n_risk == 1:
+        env = f"波动率端目前只有「{risks[0]}」这一项信号，属于需要留意的波动率环境，尚未形成共振"
+        tone = "watch"
+    else:
+        env = "波动率端没有升温、保护溢价抬头或破位确认相互共振，属于相对平稳的波动率环境"
+        tone = "calm"
+    lean = str(d.get("lean") or "中性")
+    strength = str(d.get("strength") or "—")
+    head = f"综合来看，方向倾向{lean}" + (f"（{strength}）" if strength not in ("", "—") else "")
+    if trend in ("UP", "DOWN"):
+        word = "下行" if trend == "DOWN" else "上行"
+        rs: List[str] = []
+        if price_mom is not None:
+            same = (price_mom < 0 and trend == "DOWN") or (price_mom > 0 and trend == "UP")
+            rs.append("趋势与价格同向" if same else "趋势与价格尚未同向")
+        else:
+            rs.append(f"仅有趋势{word}")
+        if price_break is True:
+            rs.append("且已完成破位确认")
+        elif price_break is False:
+            rs.append("但还缺破位确认")
+        if validated:
+            rs.append("有已验证 Setup 支撑")
+        else:
+            rs.append("也无已验证 Setup，强度封顶为弱")
+        head += "：" + "，".join(rs)
+    else:
+        head += "：趋势仍在震荡，没有方向性优势"
+    parts.append(f"{head}。{env}。")
+    return {"text": "".join(parts), "tone": tone}
+
+
 def _state_card(snap: Dict[str, Any], radar: Optional[Dict[str, Any]] = None,
                 history: Optional[List[Dict[str, Any]]] = None,
                 chain_stats: Optional[Dict[str, Any]] = None) -> str:
@@ -957,6 +1226,7 @@ def _state_card(snap: Dict[str, Any], radar: Optional[Dict[str, Any]] = None,
     p = _state_pricing(snap)
     s = _state_structure(snap)
     t = _state_trade(snap, radar, d, p)
+    narr = _state_narrative(snap, radar=radar, direction=d, history=history)
     headline = f"{d['lean']}（{d['strength']}）｜{v['headline']}｜{p['headline']}｜{t['headline']}"
     rows = [
         ("方向", "DIRECTION", d["lean"], f"{d['strength']} · {d['horizon']}", d["detail"], d["invalidation"], d["grade"], f"证据 {d['evidence']}"),
@@ -979,7 +1249,9 @@ def _state_card(snap: Dict[str, Any], radar: Optional[Dict[str, Any]] = None,
         f'<div class="sec-head"><div><div class="eyebrow">00 · 状态卡 · 先看这个</div>'
         f'<h2>一句话：{esc(headline)}</h2></div>'
         f'<span class="badge amber">规则化 · 条件性</span></div>'
-        f'<p class="sec-sub">五问：方向 / 波动 / 定价 / 结构 / 交易。每行带期限、证据等级与失效条件；不是 Bull/Bear 预测，不构成交易建议。</p>'
+        f'<p class="sec-sub">五问：方向 / 波动 / 定价 / 结构 / 交易。解读段由当日快照字段按规则合成；每行带期限、证据等级与失效条件；不是 Bull/Bear 预测，不构成交易建议。</p>'
+        f'<div class="state-story {esc(narr["tone"])}"><div class="story-tag">解读 · 规则合成（当日快照字段）</div>'
+        f'<p>{esc(narr["text"])}</p></div>'
         f'<div class="state-rows">{row_html}</div>'
         f'<div class="note"><b>证据等级：</b>A=直接观察（价格/成交/报价）；B=模型或推算（GEX/IV/RV/Flip）；C=推断（方向倾向/资金方向）。'
         f'<b>方向强度：</b>无已验证 Setup 时封顶“弱”。<b>已回测否决的结论不使用：</b>“负 Gamma=看跌”“Flip 穿越=方向”。</div>'
@@ -1383,22 +1655,26 @@ def _vol_panel(snap: Dict[str, Any]) -> str:
     flag_txt = " ｜ ".join(flags) if flags else "—"
 
     claim = "波动定价事实"
-    if vm["em0"] and vm["sigma0"] and vm["rv5d"]:
-        claim = (
-            f"0DTE 跨式 ±{vm['em0']:.2f}%（1σ≈{vm['sigma0']:.2f}%）vs RV5 日均 {vm['rv5d']:.2f}%（{vm['ratio0']:.1f}×）"
-        )
+    if vm["em0"] and vm["sigma0"] and vm["rv5ref"]:
+        if vm["has_0dte"]:
+            claim = (
+                f"0DTE 跨式 ±{vm['em0']:.2f}%（1σ≈{vm['sigma0']:.2f}%）vs RV5 日均 {vm['rv5d']:.2f}%（{vm['ratio0']:.1f}×）"
+            )
+        else:
+            claim = (
+                f"下一档 {vm['e0_exp']} 跨式 ±{vm['em0']:.2f}%（1σ≈{vm['sigma0']:.2f}%）vs RV5 同期限折算 {vm['rv5ref']:.2f}%（{vm['ratio0']:.1f}×）"
+            )
         if vm["em1"] and vm["sigma1"] and vm["rv20same"]:
             claim += f"；{vm['e0_exp']} 跨式 ±{vm['em1']:.2f}% vs RV20 同期 {vm['rv20same']:.2f}%（{vm['ratio1']:.1f}×）"
     elif atmp is not None:
-        claim = f"0DTE ATM IV {atmp:.1f}%（年化）"
+        claim = ("0DTE ATM IV " if vm["has_0dte"] else "近端 ATM IV ") + f"{atmp:.1f}%（年化）"
     iv_mom_txt = f"{iv_mom:+.2f}" if iv_mom is not None else "—"
     iv_mom1_txt = f"{iv_mom1:+.2f}" if iv_mom1 is not None else "—"
     return (
         f'<section class="card">'
         f'<div class="sec-head"><div><div class="eyebrow">03 · 波动定价</div>'
         f'<h2>{esc(claim)}</h2></div></div>'
-        f'<p class="sec-sub">0DTE 只有几小时，年化 IV 会被放大；IV/RV 年化比值（如 3.05×/1.06×）不是同期限溢价。'
-        f'0DTE 跨式≈0.8σ，1σ≈跨式/0.8；这是定价事实，只作环境标注，不做方向判断。</p>'
+        f'<p class="sec-sub">' + ("0DTE 只有几小时，年化 IV 会被放大；IV/RV 年化比值不是同期限溢价。0DTE 跨式≈0.8σ，1σ≈跨式/0.8；这是定价事实，只作环境标注，不做方向判断。" if vm["has_0dte"] else "晚报当日 0DTE 已到期，无 0DTE 数据；“下一档”为最近未到期合约，与 RV5 的对比已折算到同一期限。跨式≈0.8σ，1σ≈跨式/0.8；这是定价事实，只作环境标注，不做方向判断。") + '</p>'
         f'<div class="vol-grid"><div class="vol-bars">'
         + bar(near_label, atmp, "#5b9dff", "年化")
         + bar("RV5（年化）", rv5, "#4cd08a", "5日已实现")
@@ -2393,6 +2669,12 @@ details p{font-size:11.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
 .state-d{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:3px}
 .state-x{font-size:10.5px;color:var(--dim);line-height:1.5;margin-top:2px}
 .state-row .evi{margin-left:0;align-self:start}
+.state-story{margin:0 0 12px;padding:11px 14px 12px;border-left:3px solid var(--accent);border-radius:8px;background:rgba(91,157,255,.07)}
+.state-story.warn{border-left-color:var(--amber);background:rgba(242,193,78,.08)}
+.state-story.watch{border-left-color:var(--call);background:rgba(74,163,255,.07)}
+.state-story.calm{border-left-color:var(--green);background:rgba(76,208,138,.06)}
+.state-story .story-tag{font-size:10px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin-bottom:4px}
+.state-story p{margin:0;font-size:13px;line-height:1.85;color:var(--text)}
 .gtable{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
 .gtable th,.gtable td{padding:6px 6px;border-top:1px solid var(--line2);text-align:right;vertical-align:top}
 .gtable th:first-child,.gtable td:first-child{text-align:left}
